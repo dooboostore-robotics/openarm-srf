@@ -1,0 +1,75 @@
+#pragma once
+
+#include <limits>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "srf_engine/hardware/hardware.hpp"
+
+namespace openarm_srf {
+
+// One motor. rad and rad/s; a finger that slides: m and m/s
+struct Joint {
+  std::string name;
+  double lower = 0.0, upper = 0.0;
+  double max_speed = 0.0;  // the target goes to a new one this fast, however far away it is
+  bool gripper = false;
+};
+
+// The joints that have a motor, right arm first: openarm_<right_|left_>joint1 … joint7 and finger_joint1 (the other finger follows it). Limits from the URDF, so v1.0 and v2.0
+// differ only in their description. The speeds are not the ones of the URDF: those (5 – 21 rad/s) are what the motors can do. std::runtime_error when the URDF has none of them
+[[nodiscard]] std::vector<Joint> openarm_joints(const std::string& urdf, double max_speed = 1.0, double max_finger_speed = 0.1);
+
+struct JointState {
+  double position = std::numeric_limits<double>::quiet_NaN();  // NaN: has not told it yet
+  double velocity = 0.0;
+  double effort = 0.0;  // N·m (N)
+};
+
+// The arms of one robot: the real ones and the simulated ones are both this. One device for both arms, because one E-STOP stops both.
+// Every target passes here before it reaches a motor (send()), in this order: the E-STOP, the limits, the speed.
+class OpenArmDevice : public srf_engine::hardware::Hardware {
+ public:
+  explicit OpenArmDevice(std::vector<Joint> joints) : joints_(std::move(joints)), motion_(joints_.size()) {}
+
+  [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }
+  [[nodiscard]] virtual std::vector<JointState> state() const = 0;  // in the order of joints()
+
+  // Targets in the order of joints(), NaN = nothing new for that joint. time: s, of the control loop. Call it every cycle: the targets walk with it.
+  // Nothing is sent to a joint that has not told where it is, and its first target starts there
+  void write(const std::vector<double>& target, double time);
+
+  // ReleaseTorque: the arms fall, the grippers let go. The reset gives the torque back at the pose they have then
+  // HoldTorque: the arms stay at the pose they have (with the force that carries their weight), the grippers keep their grip
+  // The reset does nothing while the arms that fell are not connected: the E-STOP stays on
+  // After the reset a joint waits for a target that changes after it had stayed the same for 0.5 s: what was commanded before does not move it
+  void e_stop(srf_engine::hardware::EStop level = srf_engine::hardware::EStop::ReleaseTorque) override;
+  void e_stop_reset() override;
+  [[nodiscard]] std::optional<srf_engine::hardware::EStop> e_stop_level() const override;
+
+ protected:
+  // state(), send() and send_torque() must not wait for the bus: e_stop() goes through them, and an E-STOP that waits is none.
+  // state() is NaN for a motor from the moment it is silent until it has told its place anew: with an old place it would jump
+  virtual void send(const std::vector<double>& target) = 0;  // in the order of joints(). NaN: say nothing to that motor
+  virtual void send_torque(bool enabled) = 0;                // all joints. On: each holds the place where it is
+
+ private:
+  struct Motion {
+    double sent = std::numeric_limits<double>::quiet_NaN();    // what the motor was told last. NaN: start at the measured place
+    double goal = std::numeric_limits<double>::quiet_NaN();    // where it is going
+    double asked = std::numeric_limits<double>::quiet_NaN();   // the last target that came
+    double asked_since = 0.0;
+    bool waits = false;  // after a reset, for a new target
+  };
+  void stay(const std::vector<JointState>& now);  // mutex_ held
+
+  const std::vector<Joint> joints_;
+  mutable std::mutex mutex_;  // held while something is sent, so nothing slips out after e_stop() returned
+  std::vector<Motion> motion_;
+  std::optional<srf_engine::hardware::EStop> e_stop_;
+  double last_write_ = -1.0, let_go_at_ = 0.0;
+};
+
+}  // namespace openarm_srf

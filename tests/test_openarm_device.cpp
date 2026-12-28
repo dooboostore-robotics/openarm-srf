@@ -134,12 +134,55 @@ SRF_TEST(openarm_one_silent_motor_does_not_take_the_hold_from_the_others) {
   CHECK_NEAR(0.0, arm.last[1], 1e-9);  // grips again
 }
 
+SRF_TEST(openarm_a_motor_that_missed_an_answer_goes_on_to_its_target) {
+  Arm arm;
+  arm.run(0.5, 0.01, 0.5);
+  arm.run(1.0, 0.0, 2.0);
+  arm.at = {kNaN, kNaN};
+  arm.run(1.0, 0.0, 0.02);
+  arm.at = {0.9, 0.02};  // sagged, and something is between the fingers
+  arm.stuck = true;
+  arm.run(1.0, 0.0, 0.5);
+  CHECK_NEAR(1.0, arm.last[0], 1e-9);
+  CHECK_NEAR(0.0, arm.last[1], 1e-9);
+}
+
 SRF_TEST(openarm_an_arm_that_was_held_back_does_not_shoot_off) {
   Arm arm;
   arm.run(0.5, 0.01, 0.5);
   arm.stuck = true;
   arm.run(2.0, 0.01, 5.0);
   CHECK_NEAR(0.8, arm.last[0], 1e-9);
+}
+
+SRF_TEST(openarm_hold_torque_keeps_the_grip_of_a_gripper_that_was_away) {
+  for (const bool unplugged : {false, true}) {
+    Arm arm;
+    arm.run(0.5, 0.01, 0.5);
+    arm.run(0.5, 0.0, 1.0);
+    arm.stuck = true;
+    arm.at[1] = kNaN;  // silent when it is pressed
+    if (unplugged) arm.disconnect();
+    arm.run(0.5, 0.0, 0.02);
+    arm.e_stop(EStop::HoldTorque);
+    arm.run(0.5, 0.0, 0.1);
+    arm.connect();
+    arm.at[1] = 0.02;
+    arm.run(0.5, 0.0, 0.5);
+    CHECK_NEAR(0.0, arm.last[1], 1e-9);
+  }
+}
+
+SRF_TEST(openarm_a_silent_motor_refuses_the_reset) {
+  Arm arm;
+  arm.run(0.5, 0.01, 0.5);
+  arm.e_stop();
+  arm.at[1] = kNaN;
+  arm.e_stop_reset();
+  CHECK(arm.e_stop_level() == EStop::ReleaseTorque && !arm.torque);
+  arm.at[1] = 0.01;
+  arm.e_stop_reset();
+  CHECK(!arm.e_stop_level() && arm.torque);
 }
 
 SRF_TEST(openarm_released_and_unplugged_stays_released) {
@@ -174,7 +217,12 @@ SRF_TEST(openarm_control_commands_nothing_by_itself) {
   CHECK(control.read(0, 0) && control.write(0, 0) && control.write(0.01, 0.01));
   CHECK_NEAR(0.5, arm.at[0], 1e-9);
   arm.at[1] = kNaN;
-  CHECK(!control.read(0, 0));
+  CHECK(control.read(0.05, 0));  // one answer that is missing
+  CHECK(!control.read(0.2, 0));
+  arm.at[1] = 0.01;
+  CHECK(control.read(0.3, 0));
+  arm.disconnect();
+  CHECK(!control.read(0.31, 0));
 }
 
 SRF_TEST(openarm_joints_come_from_the_urdf) {

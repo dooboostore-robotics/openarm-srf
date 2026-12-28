@@ -28,7 +28,7 @@ Nothing is sent to a joint that has not told where it is, and its first target s
 
 The target of `HoldTorque` is not the measured pose. An arm stands under its target because of its weight, so with the measured pose as the target it would sag by that much once more. It keeps the target it had, but no farther than 0.15 rad from the measured place: an arm that something holds back does not push harder than that. A gripper keeps the width it was told, so it does not drop what it holds.
 
-After the reset a joint waits for a target that **changes after it had stayed the same for 0.5 s**. Commands that were already coming in do not move the arm. Arms that fell and are not connected cannot be reset: their torque would not come back.
+After the reset a joint waits for a target that **changes after it had stayed the same for 0.5 s**. Commands that were already coming in do not move the arm. Arms that fell cannot be reset while one of their motors is silent: its torque would not come back.
 
 `send()` and `send_torque()` are called under one lock. No old target slips out after `e_stop()` returned.
 

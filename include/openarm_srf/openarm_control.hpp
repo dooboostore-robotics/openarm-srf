@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "openarm_srf/openarm_device.hpp"
@@ -15,11 +16,12 @@ class OpenArmControl final : public srf_control::Control {
 
   std::vector<std::shared_ptr<srf_control::StateInterface>> export_state_interfaces() override { return states_; }
   std::vector<std::shared_ptr<srf_control::CommandInterface>> export_command_interfaces() override { return commands_; }
-  bool read(double time, double period) override;  // false: not connected, or a joint has not told where it is
+  bool read(double time, double period) override;  // false: not connected, or a joint has not told where it is for 0.1 s
   bool write(double time, double period) override;
 
  private:
   OpenArmDevice& device_;
+  std::optional<double> all_told_at_;  // s, since it was connected
   std::vector<std::shared_ptr<srf_control::StateInterface>> states_;  // position, velocity, effort of each joint
   std::vector<std::shared_ptr<srf_control::CommandInterface>> commands_;
 };

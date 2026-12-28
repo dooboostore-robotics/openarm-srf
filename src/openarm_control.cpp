@@ -5,6 +5,10 @@
 
 namespace openarm_srf {
 
+namespace {
+constexpr double kSilent = 0.1;  // s: a motor that is silent for longer is lost
+}  // namespace
+
 OpenArmControl::OpenArmControl(OpenArmDevice& device) : device_(device) {
   for (const auto& joint : device.joints()) {
     for (const char* value : {"/position", "/velocity", "/effort"}) states_.push_back(std::make_shared<srf_control::StateInterface>(joint.name + value));
@@ -12,7 +16,7 @@ OpenArmControl::OpenArmControl(OpenArmDevice& device) : device_(device) {
   }
 }
 
-bool OpenArmControl::read(double /*time*/, double /*period*/) {
+bool OpenArmControl::read(double time, double /*period*/) {
   const bool connected = device_.is_connected();  // before state(): a link that came back in between must not vouch for the old pose
   const auto now = device_.state();
   bool known = now.size() == commands_.size();
@@ -23,7 +27,9 @@ bool OpenArmControl::read(double /*time*/, double /*period*/) {
     }
     states_[3 * i]->set(now[i].position), states_[3 * i + 1]->set(now[i].velocity), states_[3 * i + 2]->set(now[i].effort);
   }
-  return connected && known;
+  if (!connected) all_told_at_.reset();
+  else if (known) all_told_at_ = time;
+  return all_told_at_ && time - *all_told_at_ <= kSilent;  // one answer that is missing must not end the trajectory of both arms
 }
 
 bool OpenArmControl::write(double time, double /*period*/) {

@@ -43,7 +43,7 @@ class OpenArmDevice : public srf_engine::hardware::Hardware {
 
   // ReleaseTorque: the arms fall, the grippers let go. The reset gives the torque back at the pose they have then
   // HoldTorque: the arms stay at the pose they have (with the force that carries their weight), the grippers keep their grip
-  // The reset does nothing while the arms that fell are not connected: the E-STOP stays on
+  // The reset does nothing while one of the motors that let go is silent: the E-STOP stays on
   // After the reset a joint waits for a target that changes after it had stayed the same for 0.5 s: what was commanded before does not move it
   void e_stop(srf_engine::hardware::EStop level = srf_engine::hardware::EStop::ReleaseTorque) override;
   void e_stop_reset() override;
@@ -58,10 +58,12 @@ class OpenArmDevice : public srf_engine::hardware::Hardware {
  private:
   struct Motion {
     double sent = std::numeric_limits<double>::quiet_NaN();    // what the motor was told last. NaN: start at the measured place
+    double told = std::numeric_limits<double>::quiet_NaN();    // the same, kept while the motor is silent
     double goal = std::numeric_limits<double>::quiet_NaN();    // where it is going
     double asked = std::numeric_limits<double>::quiet_NaN();   // the last target that came
     double asked_since = 0.0;
     bool waits = false;  // after a reset, for a new target
+    bool placed = false;  // has told where it is since it was connected
   };
   void stay(const std::vector<JointState>& now);  // mutex_ held
 

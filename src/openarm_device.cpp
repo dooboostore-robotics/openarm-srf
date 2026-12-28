@@ -40,7 +40,7 @@ void OpenArmDevice::stay(const std::vector<JointState>& now) {
     m.waits = true;
     const double at = i < now.size() ? now[i].position : kNaN;
     const bool holds = e_stop_ == EStop::HoldTorque && std::isfinite(m.sent) && std::isfinite(at);
-    if (holds && joints_[i].gripper) m.goal = m.sent;  // the measured width would loosen the grip
+    if (e_stop_ == EStop::HoldTorque && joints_[i].gripper && std::isfinite(m.told)) m.goal = m.told;  // the measured width would loosen the grip. Also when it is silent just now
     else if (holds) m.goal = m.sent = at + std::clamp(m.sent - at, -kSag, kSag);  // the measured pose would let the arm sag once more. An arm that something holds back pushes no harder than this
     else m.goal = m.sent = at;
   }
@@ -65,7 +65,11 @@ void OpenArmDevice::write(const std::vector<double>& target, double time) {
     return;
   }
   if (!is_connected() || now.size() != motion_.size()) {
-    for (auto& m : motion_) m.sent = m.goal = kNaN;  // it may be somewhere else when it comes back: it stays there until a new target
+    for (std::size_t i = 0; i < motion_.size(); ++i) {
+      auto& m = motion_[i];
+      m.sent = kNaN, m.placed = false;
+      m.goal = e_stop_ && joints_[i].gripper ? m.told : kNaN;  // it grips again what it held
+    }  // it may be somewhere else when it comes back: it stays there until a new target
     return;
   }
   std::vector<double> out(motion_.size());
@@ -74,15 +78,16 @@ void OpenArmDevice::write(const std::vector<double>& target, double time) {
     const double at = now[i].position;
     if (!std::isfinite(at)) {  // this motor is silent: the others are told as before, or they would lose their grip and their hold
       out[i] = m.sent = kNaN;
-      if (!(e_stop_ && joints_[i].gripper)) m.goal = kNaN;
+      if (e_stop_ ? !joints_[i].gripper : !m.placed) m.goal = kNaN;  // the E-STOP is on: it stays where it is when it is back. Otherwise it goes on to its target, a grip closes again
       continue;
     }
+    m.placed = true;
     if (!std::isfinite(m.sent)) m.sent = at;
     if (!std::isfinite(m.goal)) m.goal = m.sent;
     const double most = joints_[i].max_speed * step;
     m.sent += std::clamp(m.goal - m.sent, -most, most);
     if (!joints_[i].gripper) m.sent = std::clamp(m.sent, at - kLead, at + kLead);
-    out[i] = m.sent;
+    out[i] = m.told = m.sent;
   }
   send(out);
 }
@@ -102,7 +107,7 @@ void OpenArmDevice::e_stop_reset() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!e_stop_) return;
   if (e_stop_ == EStop::ReleaseTorque) {
-    if (!is_connected()) return;  // stays on: the torque would not come back
+    if (!is_connected() || now.size() != motion_.size() || std::any_of(now.begin(), now.end(), [](const JointState& one) { return !std::isfinite(one.position); })) return;  // stays on: a motor that does not hear it stays without torque
     stay(now);  // where they fell
     send_torque(true);
   }

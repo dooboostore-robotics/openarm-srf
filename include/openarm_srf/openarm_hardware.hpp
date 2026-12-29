@@ -40,10 +40,12 @@ class OpenArmHardware final : public OpenArmBaseHardware {
   [[nodiscard]] bool is_connected() const override;  // a motor answers
   [[nodiscard]] std::vector<JointState> state() const override;
   [[nodiscard]] std::string trouble() const override;
+  [[nodiscard]] std::string trouble(std::size_t joint) const override;
 
  protected:
   void send(const std::vector<double>& target) override;
   void send_torque(bool enabled) override;
+  void send_joint_torque(std::size_t joint, bool enabled) override;
 
  private:
   struct Axis;
@@ -51,6 +53,7 @@ class OpenArmHardware final : public OpenArmBaseHardware {
   void run(const std::stop_token& stop);
   void receive(Bus& bus);
   void close(Bus& bus, std::string why);  // bus_mutex_ held
+  void let_go(Bus& bus, Axis& axis);      // bus_mutex_ held. run() says it again until the motor is off
   void close_sockets();
 
   const CanOptions options_;

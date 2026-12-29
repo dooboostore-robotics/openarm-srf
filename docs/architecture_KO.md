@@ -56,11 +56,11 @@ flowchart LR
 
 푼 뒤에 관절은 **0.5 초 동안 같다가 바뀐** 목표를 기다린다. 누르기 전부터 오던 명령은 팔을 움직이지 않는다. 떨어진 팔은 모터 하나라도 조용하면 풀 수 없다: 그 모터의 토크가 돌아오지 않는다. `activate()` 도 이 두 규칙을 따른다. 장치가 active 가 아니면 풀어도 토크는 돌아오지 않는다.
 
-`send()` 와 `send_torque()` 는 같은 잠금 안에서 불린다. `e_stop()` 이나 `deactivate()` 가 돌아온 뒤에 옛 목표가 새어 나가지 않는다.
+`send()` · `send_torque()` · `send_joint_torque()` 는 같은 잠금 안에서 불린다. `e_stop()` 이나 `deactivate()` 가 돌아온 뒤에 옛 목표가 새어 나가지 않는다.
 
 ## 새 장치
 
-`OpenArmBaseHardware` 를 잇고 `state()` · `send()` · `send_torque()` 와 연결 함수를 채운다. 위의 규칙은 그대로 따라온다.
+`OpenArmBaseHardware` 를 잇고 `state()` · `send()` · `send_torque()` · `send_joint_torque()` 와 연결 함수를 채운다. 위의 규칙은 그대로 따라온다.
 
 - 셋 다 버스를 기다리면 안 된다: E-STOP 이 여기를 지난다.
 - `state()` 는 모터가 조용해진 때부터 자리를 새로 알릴 때까지 NaN 을 준다.

@@ -58,6 +58,7 @@ void OpenArmBaseHardware::stay(const std::vector<JointState>& now) {
   for (std::size_t i = 0; i < motion_.size(); ++i) {
     auto& m = motion_[i];
     m.waits = true;
+    if (m.limp) continue;
     const double at = i < now.size() ? now[i].position : kNaN;
     if (e_stop_ == EStop::HoldTorque && joints_[i].gripper && std::isfinite(m.told)) m.goal = m.told;  // the measured width would loosen the grip. Also when it is silent just now
     else m.goal = m.sent = e_stop_ == EStop::HoldTorque ? held(m, at) : at;
@@ -102,6 +103,31 @@ void OpenArmBaseHardware::deactivate() {
   forget();
 }
 
+std::string OpenArmBaseHardware::set_torque(std::size_t joint, bool enabled) {
+  const auto now = state();
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (joint >= motion_.size()) return "no such joint";
+  auto& m = motion_[joint];
+  if (!active_) return enabled ? "the arms are not active: give all of them their torque first" : "";
+  if (m.limp != enabled) return {};
+  if (enabled) {
+    if (e_stop_) return "the E-STOP is on: reset it first";
+    if (!is_connected() || joint >= now.size() || !std::isfinite(now[joint].position)) return "not known where it is";
+    if (far_outside(joints_[joint], now[joint].position)) return far_outside_text(joints_[joint].name);
+  }
+  Motion fresh;
+  fresh.asked = m.asked, fresh.asked_since = m.asked_since, fresh.waits = std::isfinite(m.asked);
+  fresh.limp = !enabled, fresh.limp_told_at = last_write_;
+  m = fresh;
+  send_joint_torque(joint, enabled);
+  return {};
+}
+
+bool OpenArmBaseHardware::has_torque(std::size_t joint) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return active_ && e_stop_ != EStop::ReleaseTorque && joint < motion_.size() && !motion_[joint].limp;
+}
+
 bool OpenArmBaseHardware::is_active() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return active_;
@@ -117,7 +143,7 @@ void OpenArmBaseHardware::write(const std::vector<double>& target, double time) 
     if (!std::isfinite(target[i]) || std::abs(target[i] - m.asked) <= 1e-4) continue;
     const bool quiet = std::isfinite(m.asked) && time - m.asked_since >= kQuiet;
     m.asked = target[i], m.asked_since = time;
-    if (m.waits && quiet && !e_stop_) m.waits = false;
+    if (m.waits && quiet && !e_stop_ && !m.limp) m.waits = false;
     if (m.waits) continue;
     const double at = i < now.size() && std::isfinite(now[i].position) ? now[i].position : target[i];
     const double more = room(joints_[i]);  // one that is a little outside may stay there: it does not set off by itself. Not further out
@@ -143,13 +169,18 @@ void OpenArmBaseHardware::write(const std::vector<double>& target, double time) 
   for (std::size_t i = 0; i < motion_.size(); ++i) {
     auto& m = motion_[i];
     const double at = now[i].position;
-    if (!std::isfinite(at)) continue;
+    if (!std::isfinite(at) || m.limp) continue;
     if (m.placed && !std::isfinite(m.sent) && !joints_[i].gripper && std::abs(at - m.told) > kMoved) m.placed = false, m.goal = kNaN;  // it stays where it is until a new target
     if (!m.placed && far_outside(joints_[i], at)) misplaced_ += (misplaced_.empty() ? "" : ", ") + joints_[i].name;
   }
   for (std::size_t i = 0; i < motion_.size(); ++i) {
     auto& m = motion_[i];
     const double at = measured[i] = now[i].position;
+    if (m.limp) {
+      out[i] = m.sent = m.goal = kNaN;
+      if (time - m.limp_told_at >= kQuiet) m.limp_told_at = time, send_joint_torque(i, false);  // again and again, as above
+      continue;
+    }
     if (!std::isfinite(at)) {  // this motor is silent: the others are told as before, or they would lose their grip and their hold
       out[i] = m.sent = kNaN;
       if (e_stop_ ? !joints_[i].gripper : !m.placed) m.goal = kNaN;  // the E-STOP is on: it stays where it is when it is back. Otherwise it goes on to its target, a grip closes again
@@ -200,6 +231,8 @@ void OpenArmBaseHardware::e_stop_reset() {
     stay(now);  // where they fell
     for (auto& m : motion_) m.placed = false;  // looked at as if they were new: their supply may have been off meanwhile
     send_torque(true);
+    for (std::size_t i = 0; i < motion_.size(); ++i)
+      if (motion_[i].limp) send_joint_torque(i, false);
   }
   e_stop_.reset();
   stopped_by_.clear(), fresh_ = true;
@@ -215,6 +248,12 @@ std::string OpenArmBaseHardware::trouble() const {
     return outside.empty() ? "" : far_outside_text(outside);
   }
   return misplaced_.empty() ? "" : far_outside_text(misplaced_);
+}
+
+std::string OpenArmBaseHardware::trouble(std::size_t joint) const {
+  const auto now = state();
+  if (joint >= joints_.size() || joint >= now.size() || !std::isfinite(now[joint].position)) return "";
+  return far_outside(joints_[joint], now[joint].position) ? "far outside its limits. Is its zero right?" : "";
 }
 
 std::string OpenArmBaseHardware::stopped_by() const {

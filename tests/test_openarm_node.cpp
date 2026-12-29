@@ -22,6 +22,7 @@ struct Arm final : OpenArmBaseHardware {
   std::vector<JointState> state() const override { return {{linked ? at : std::nan(""), 0, 0}}; }
   void send(const std::vector<double>&) override {}
   void send_torque(bool on) override { torque = on; }
+  void send_joint_torque(std::size_t, bool on) override { torque = on; }
   double at = 0.5;
   bool linked = false, torque = false, stopped_with_torque = false;
 };
@@ -49,4 +50,17 @@ SRF_TEST(openarm_node_gives_the_torque_only_while_it_is_active) {
   srf_engine::Context another;
   OpenArmNode by_itself(another, arm);
   CHECK(arm.torque && by_itself.get_current_state().id == State::PRIMARY_STATE_ACTIVE);
+}
+
+SRF_TEST(openarm_node_switches_the_torque_of_one_joint) {
+  using srf_engine::msgs::SetBoolRequest;
+  using srf_engine::msgs::SetBoolResponse;
+  srf_engine::Context context;
+  Arm arm;
+  OpenArmNode node(context, arm);
+  const auto ask = [&](bool on) { return context.services().call<SetBoolRequest, SetBoolResponse>("joint/set_torque", {on}); };
+  CHECK(ask(false).success && !arm.torque && node.get_current_state().id == State::PRIMARY_STATE_ACTIVE);
+  CHECK(ask(true).success && arm.torque);
+  CHECK(node.deactivate());
+  CHECK(!ask(true).success && !ask(true).message.empty() && !arm.torque);
 }

@@ -50,4 +50,11 @@ void SimulatedOpenArmHardware::send_torque(bool enabled) {
   if (auto* arm = arm_.load(); arm != nullptr && connected_.load()) arm->set_arm_torque(enabled);
 }
 
+void SimulatedOpenArmHardware::send_joint_torque(std::size_t joint, bool enabled) {
+  auto* arm = arm_.load();
+  if (arm == nullptr || !connected_.load()) return;
+  for (std::size_t i = 0; i < follows_.size(); ++i)
+    if (follows_[i] == static_cast<int>(joint)) arm->set_arm_joint_torque(i, enabled);
+}
+
 }  // namespace openarm_srf::simulator

@@ -269,3 +269,22 @@ SRF_TEST(openarm_can_unplugged_comes_back_and_stop_lets_go) {
   CHECK(!rig.device.is_connected());
   CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }) && !rig.left.with(4, [](Motor& m) { return m.on; }));
 }
+
+SRF_TEST(openarm_can_one_joint_without_torque) {
+  Rig rig;
+  rig.run(0.1);
+  rig.right.with(1, [](Motor& m) { m.deaf = 3; });
+  CHECK(rig.device.set_torque(0, false).empty());
+  std::this_thread::sleep_for(60ms);  // nobody calls write()
+  CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }) && rig.right.with(8, [](Motor& m) { return m.on; }) && rig.left.with(4, [](Motor& m) { return m.on; }));
+  rig.right.with(1, [](Motor& m) { m.at = -0.4, m.furthest = 0.0; });  // it fell
+  rig.run(0.6, {1.0, kNaN, kNaN});
+  CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }));
+  CHECK(rig.device.trouble(0).empty() && std::abs(rig.device.state()[0].position + 0.4) < 0.001);
+  CHECK(rig.device.set_torque(0, true).empty());
+  rig.run(0.3, {1.0, kNaN, kNaN});
+  CHECK(rig.right.with(1, [](Motor& m) { return m.on && m.furthest < 0.001 && std::abs(m.at + 0.4) < 0.001; }));
+  rig.right.with(1, [](Motor& m) { m.error = 0xE; });
+  std::this_thread::sleep_for(20ms);
+  CHECK(rig.device.trouble(0) == "OVERLOAD" && rig.device.trouble(1).empty());
+}

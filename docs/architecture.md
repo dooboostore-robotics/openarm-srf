@@ -56,11 +56,11 @@ The target of `HoldTorque` is not the measured pose. An arm stands under its tar
 
 After the reset a joint waits for a target that **changes after it had stayed the same for 0.5 s**. Commands that were already coming in do not move the arm. Arms that fell cannot be reset while one of their motors is silent: its torque would not come back. `activate()` follows the same two rules. While the device is not active, the reset gives no torque.
 
-`send()` and `send_torque()` are called under one lock. No old target slips out after `e_stop()` or `deactivate()` returned.
+`send()`, `send_torque()` and `send_joint_torque()` are called under one lock. No old target slips out after `e_stop()` or `deactivate()` returned.
 
 ## A new device
 
-Derive from `OpenArmBaseHardware` and write `state()`, `send()`, `send_torque()` and the connection. The rules above come with it.
+Derive from `OpenArmBaseHardware` and write `state()`, `send()`, `send_torque()`, `send_joint_torque()` and the connection. The rules above come with it.
 
 - None of the three may wait for the bus: the E-STOP goes through them.
 - `state()` gives NaN for a motor from the moment it is silent until it has told its place anew.

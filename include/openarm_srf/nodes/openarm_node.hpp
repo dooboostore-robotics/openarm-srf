@@ -17,7 +17,8 @@ namespace openarm_srf {
 // It goes to active by itself. For real arms set the parameter autostart_node to false, call configure(), and let a person activate.
 // A cable that is out changes no state: a bus that is gone for a moment must not drop the arms.
 // Parameters: control_period 0.01 s (read-only), diagnostics_period 1.0 s, diagnostics_name "OpenArm", hardware_id "".
-// Publishes `diagnostics`: state, connected, E-STOP, and each joint.
+// Publishes `diagnostics`: state, connected, E-STOP, and of each joint its place, `<joint>/torque` (on, off) and `<joint>/error`.
+// Services `<joint>/set_torque` (std_srvs/SetBool): the torque of one joint while the node is active. Off: THAT JOINT FALLS. All of them: the states.
 class OpenArmNode final : public srf_engine::LifecycleNode {
  public:
   OpenArmNode(srf_engine::Context& context, OpenArmBaseHardware& device, std::string name = "openarm",

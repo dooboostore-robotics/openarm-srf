@@ -29,6 +29,7 @@ class SimulatedOpenArmHardware final : public OpenArmBaseHardware, public srf_si
  protected:
   void send(const std::vector<double>& target) override;
   void send_torque(bool enabled) override;
+  void send_joint_torque(std::size_t joint, bool enabled) override;
 
  private:
   std::atomic<srf_simulator::mounts::ArmMount*> arm_{nullptr};

@@ -27,9 +27,11 @@ struct Arm final : OpenArmBaseHardware {  // one joint and a gripper that go at 
     last = target;
   }
   void send_torque(bool on) override { torque = on, torque_told = true; }
+  void send_joint_torque(std::size_t joint, bool on) override { limp[joint] = !on; }
   void run(double joint, double finger, double seconds) { for (int i = 0; i < std::lround(seconds * 100); ++i) write({joint, finger}, time += 0.01); }
   std::vector<double> at{0.5, 0.01};
   std::vector<double> last;
+  std::vector<bool> limp{false, false};
   bool linked = true, torque = true, torque_told = false, stuck = false;
   int sent = 0;
   double fastest = 0.0, time = 0.0;
@@ -355,4 +357,38 @@ SRF_TEST(openarm_joints_come_from_the_urdf) {
   CHECK_EQ(2u, joints.size());
   CHECK(joints[0].name == "openarm_left_joint1" && joints[0].upper == 2.0 && joints[0].max_speed == 0.7 && !joints[0].gripper);
   CHECK(joints[1].gripper && joints[1].max_speed == 0.05);
+}
+
+SRF_TEST(openarm_one_joint_without_torque) {
+  Arm arm;
+  arm.run(0.6, 0.02, 1.0);
+  CHECK(arm.set_torque(0, false).empty() && arm.limp[0] && !arm.limp[1] && !arm.has_torque(0) && arm.has_torque(1));
+  arm.at[0] = -0.4;  // it fell
+  arm.run(0.9, 0.03, 1.0);
+  CHECK(std::isnan(arm.last[0]));
+  CHECK_NEAR(-0.4, arm.at[0], 1e-9);
+  CHECK_NEAR(0.03, arm.at[1], 1e-6);  // the other one goes on
+  for (const auto level : {EStop::ReleaseTorque, EStop::HoldTorque}) {
+    arm.e_stop(level), arm.limp[0] = false;
+    CHECK(!arm.set_torque(0, true).empty());  // not under an E-STOP
+    arm.run(0.9, 0.03, 0.6);
+    arm.e_stop_reset();
+    arm.run(0.9, 0.03, 0.6);
+    CHECK(arm.limp[0] && std::isnan(arm.last[0]));  // the reset does not give it back
+  }
+  arm.at[0] = 5.0;
+  CHECK(!arm.trouble(0).empty() && arm.trouble(1).empty());
+  CHECK(arm.set_torque(0, true).find("limits") != std::string::npos);
+  arm.at[0] = -0.4;
+  arm.fastest = 0.0;
+  CHECK(arm.set_torque(0, true).empty() && !arm.limp[0]);
+  arm.run(0.9, 0.03, 1.0);
+  CHECK_NEAR(-0.4, arm.at[0], 1e-9);  // what was commanded meanwhile does not move it
+  arm.run(0.0, 0.03, 1.0);
+  CHECK_NEAR(0.0, arm.at[0], 1e-6);
+  CHECK(arm.fastest <= 0.0101);
+  CHECK(arm.set_torque(0, false).empty());
+  arm.deactivate();
+  CHECK(!arm.set_torque(0, true).empty());
+  CHECK(arm.activate().empty() && arm.has_torque(0));  // all of them
 }

@@ -42,6 +42,8 @@ app.context().devices().start();
 | `deactivate` | **떨어진다**. 그리퍼는 놓는다. 관절은 계속 읽는다 |
 | `cleanup` | 장치를 닫는다 |
 
+**관절 하나의 토크**: `set_torque(관절, false)`, 또는 서비스 `<관절>/set_torque` (`std_srvs/SetBool`). 노드가 active 인 동안 그 관절만 **떨어지고** 나머지는 버틴다. 충돌을 보는 guard (`set_guard`) 가 있으면, 떨어지던 관절이 몸 가까이 오면 두 팔이 선다 (E-STOP 1 단계). E-STOP 을 걸었다 풀어도 풀린 채이고, 다시 켜거나 다음 `activate` 때 그 자리에서 토크를 얻는다. `diagnostics` 에 관절마다 `<관절>/torque` (`on` · `off`) 와 `<관절>/error` (답이 없음 · 모터의 고장) 가 있다.
+
 노드는 저절로 active 까지 간다. 진짜 팔이면 `{{"autostart_node", false}}` 로 만들고 `configure()` 를 부른 뒤, 사람이 activate 하게 한다 (`openarm/change_state`). 케이블이 빠져도 상태는 바뀌지 않는다: 버스가 잠깐 끊겼다고 팔이 떨어지면 안 된다. 한 번 active 였던 노드는 프로그램이 끝날 때까지 모터에 계속 꺼져 있으라고 말한다.
 
 ## 진짜 팔

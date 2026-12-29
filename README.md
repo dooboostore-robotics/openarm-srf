@@ -42,6 +42,8 @@ An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboos
 | `deactivate` | **They fall**, the grippers let go. The joints are still read |
 | `cleanup` | The device is closed |
 
+**The torque of one joint**: `set_torque(joint, false)`, or the service `<joint>/set_torque` (`std_srvs/SetBool`). While the node is active only that joint **falls**, the others hold. With a guard (`set_guard`) that watches for collisions, a joint that falls close to the body makes both arms stop (E-STOP level 1). It stays off through an E-STOP and its reset, and gets its torque at the place where it is when it is switched on again or at the next `activate`. `diagnostics` has for each joint `<joint>/torque` (`on`, `off`) and `<joint>/error` (no answer, the fault of its motor).
+
 The node goes to active by itself. For real arms create it with `{{"autostart_node", false}}`, call `configure()`, and let a person activate it (`openarm/change_state`). A cable that is out changes no state: a bus that is gone for a moment must not drop the arms. A node that was active once goes on telling the motors to stay off until its program ends.
 
 ## The real arms

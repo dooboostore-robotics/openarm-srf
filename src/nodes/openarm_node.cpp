@@ -10,6 +10,9 @@
 
 namespace openarm_srf {
 
+using srf_engine::msgs::SetBoolRequest;
+using srf_engine::msgs::SetBoolResponse;
+
 using srf_engine::msgs::DiagnosticStatus;
 
 OpenArmNode::OpenArmNode(srf_engine::Context& context, OpenArmBaseHardware& device, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
@@ -20,6 +23,15 @@ OpenArmNode::OpenArmNode(srf_engine::Context& context, OpenArmBaseHardware& devi
   diagnostics_name_ = declare_parameter<std::string>("diagnostics_name", "OpenArm");
   hardware_id_ = declare_parameter<std::string>("hardware_id", "");
   if (!context.devices().add(control_, this->name() + "/control", period, period)) logger().warn("OpenArmNode: could not register control '%s/control'", this->name().c_str());
+  for (std::size_t i = 0; i < device_.joints().size(); ++i) {
+    const auto& joint = device_.joints()[i].name;
+    create_service<SetBoolRequest, SetBoolResponse>(joint + "/set_torque", [this, i, joint](const SetBoolRequest& request) {
+      const auto why = device_.set_torque(i, request.data);
+      logger().warn("%s: torque %s%s", joint.c_str(), request.data ? "on" : "off", why.empty() ? "" : (" refused: " + why).c_str());
+      publish_diagnostics();
+      return SetBoolResponse{why.empty(), why};
+    });
+  }
   diagnostics_timer_ = create_timer(diagnostics_period, [this] { publish_diagnostics(); });
   autostart();
 }
@@ -77,7 +89,12 @@ void OpenArmNode::publish_diagnostics() {
   add("state", get_current_state().label);
   add("connected", connected ? "true" : "false");
   add("e_stop_level", level ? srf_engine::hardware::to_number(*level) : "");
-  for (std::size_t i = 0; i < now_at.size() && i < device_.joints().size(); ++i) add(device_.joints()[i].name, srf_engine::strings::fixed(now_at[i].position) + (device_.joints()[i].gripper ? "" : " rad"));
+  for (std::size_t i = 0; i < now_at.size() && i < device_.joints().size(); ++i) {
+    const auto& joint = device_.joints()[i];
+    add(joint.name, srf_engine::strings::fixed(now_at[i].position) + (joint.gripper ? "" : " rad"));
+    add(joint.name + "/torque", device_.has_torque(i) ? "on" : "off");
+    add(joint.name + "/error", device_.trouble(i));
+  }
   srf_engine::msgs::DiagnosticArray array;
   array.header.stamp = now();
   array.status.push_back(std::move(status));

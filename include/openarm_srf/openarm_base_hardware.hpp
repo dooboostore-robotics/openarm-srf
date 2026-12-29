@@ -40,12 +40,18 @@ class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
   [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }
   [[nodiscard]] virtual std::vector<JointState> state() const = 0;  // in the order of joints()
   [[nodiscard]] virtual std::string trouble() const;  // what is wrong with the link, a motor or a joint, in words. Empty: nothing
+  [[nodiscard]] virtual std::string trouble(std::size_t joint) const;  // the same of one joint, without its name
 
   // Gives the torque, at the pose the arms have: only a new target moves them, none from before. "": done. Otherwise why not, and nothing has changed:
   // a joint has not told where it is or is far outside its limits, or the E-STOP is on
   [[nodiscard]] virtual std::string activate();
   void deactivate();  // takes the torque: THE ARMS FALL, the grippers let go. A motor that is back later is told so too. The reset of an E-STOP does not give it back
   [[nodiscard]] bool is_active() const;
+
+  // The torque of one joint while the arms are active. Off: that joint falls and is told nothing; the others hold. It stays off through an E-STOP and its reset, until this or the next activate().
+  // On: at the place where it is, and only a new target moves it. "": done. Otherwise why not, and nothing has changed
+  [[nodiscard]] std::string set_torque(std::size_t joint, bool enabled);
+  [[nodiscard]] bool has_torque(std::size_t joint) const;  // is it meant to hold now
 
   // Targets in the order of joints(), NaN = nothing new for that joint. time: s, of the control loop. Call it every cycle: the targets walk with it.
   // Nothing is sent to a joint that has not told where it is, and its first target starts there. A joint that lost its torque and fell stays where it fell until a new target
@@ -70,10 +76,11 @@ class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
   [[nodiscard]] std::optional<srf_engine::hardware::EStop> e_stop_level() const override;
 
  protected:
-  // state(), send() and send_torque() must not wait for the bus: e_stop() goes through them, and an E-STOP that waits is none.
+  // state(), send(), send_torque() and send_joint_torque() must not wait for the bus: e_stop() goes through them, and an E-STOP that waits is none.
   // state() is NaN for a motor from the moment it is silent until it has told its place anew: with an old place it would jump
   virtual void send(const std::vector<double>& target) = 0;  // in the order of joints(). NaN: say nothing to that motor
   virtual void send_torque(bool enabled) = 0;                // all joints. On: each holds the place where it is
+  virtual void send_joint_torque(std::size_t joint, bool enabled) = 0;  // one. send_torque(true) forgets what was said here
 
  private:
   struct Motion {
@@ -83,6 +90,8 @@ class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
     double asked = std::numeric_limits<double>::quiet_NaN();   // the last target that came
     double asked_since = 0.0;
     bool waits = false;  // after a reset, for a new target
+    bool limp = false;   // set_torque() took its torque
+    double limp_told_at = 0.0;
     bool placed = false;  // has told where it is since it was connected
   };
   void stay(const std::vector<JointState>& now);  // mutex_ held

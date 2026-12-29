@@ -47,7 +47,11 @@ struct OpenArmHardware::Axis {
   std::uint8_t code = 0;      // what the motor says of itself: off, on, or a fault
   Clock::time_point heard{};  // the last answer. 0: none since the interface was opened
   Clock::time_point asked{}, blank_until{};
+  bool limp = false;          // send_joint_torque() took its torque
   std::optional<double> start{};  // rad of the motor: it was switched on, but the queue had no room for the target behind it
+
+  [[nodiscard]] bool answers(Clock::time_point now) const { return heard != Clock::time_point{} && now - heard < kSilent; }
+  [[nodiscard]] std::string trouble(Clock::time_point now) const { return !answers(now) ? "no answer" : code >= dm::MOTOR_ERROR_THRESHOLD ? dm::motor_error_to_string(code) : ""; }
 };
 
 struct OpenArmHardware::Bus {
@@ -59,8 +63,7 @@ struct OpenArmHardware::Bus {
   bool off = false;  // the adapter left the bus after too many errors
 
   [[nodiscard]] bool foreign_now(Clock::time_point now) const { return foreign != Clock::time_point{} && now - foreign < kForeign; }
-  [[nodiscard]] static bool answers(const Axis& axis, Clock::time_point now) { return axis.heard != Clock::time_point{} && now - axis.heard < kSilent; }
-  [[nodiscard]] bool usable(const Axis& axis, Clock::time_point now) const { return answers(axis, now) && axis.code < dm::MOTOR_ERROR_THRESHOLD && now >= axis.blank_until && !foreign_now(now); }
+  [[nodiscard]] bool usable(const Axis& axis, Clock::time_point now) const { return axis.answers(now) && axis.code < dm::MOTOR_ERROR_THRESHOLD && now >= axis.blank_until && !foreign_now(now); }
 
   enum class Said { Yes, Full, Gone };  // Full: the queue had no room, nothing was sent. Gone: the interface (errno)
   Said write(Axis& axis, const dm::CANPacket& packet, bool fd) {
@@ -138,7 +141,7 @@ void OpenArmHardware::connect() {
 void OpenArmHardware::disconnect() {
   const auto on = [this] {  // is a motor still on?
     const auto now = Clock::now();
-    return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return Bus::answers(axis, now) && axis.code == kEnabled; }); });
+    return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return axis.answers(now) && axis.code == kEnabled; }); });
   };
   std::unique_lock<std::mutex> lock(bus_mutex_);
   if (!wanted_) return;
@@ -157,7 +160,7 @@ void OpenArmHardware::disconnect() {
   for (auto& bus : buses_) {
     std::string unknown;
     for (const auto& axis : bus->axes)
-      if (axis.code == kEnabled || (gave_torque_ && !Bus::answers(axis, now))) unknown += (unknown.empty() ? "" : ", ") + joints()[axis.joint].name;
+      if (axis.code == kEnabled || (gave_torque_ && !axis.answers(now))) unknown += (unknown.empty() ? "" : ", ") + joints()[axis.joint].name;
     close(*bus, bus->name + ": disconnected" + (unknown.empty() ? "" : ". These did not say that they let go, and may still hold: " + unknown));
   }
   lock.unlock();
@@ -238,14 +241,14 @@ void OpenArmHardware::run(const std::stop_token& stop) {
       if (bus->socket >= 0) receive(*bus);
       for (auto& axis : bus->axes) {
         if (bus->socket < 0) break;
-        const bool off = let_go_ || leaving_;
+        const bool off = let_go_ || leaving_ || axis.limp;
         if (axis.start && !off) {
           const auto said = bus->write(axis, dm::CanPacketEncoder::create_mit_control_command(axis.motor, {axis.kp, axis.kd, *axis.start, 0.0, 0.0}), options_.fd);
           if (said == Bus::Said::Yes) axis.start.reset();
           else if (said == Bus::Said::Gone) close(*bus, bus->name + ": " + std::strerror(errno));
           continue;
         }
-        if (now - axis.asked < (Bus::answers(axis, now) ? kAsk : kAskSilent)) continue;
+        if (now - axis.asked < (axis.answers(now) ? kAsk : kAskSilent)) continue;
         if (bus->write(axis, off && axis.code == kEnabled ? dm::CanPacketEncoder::create_disable_command(axis.motor) : dm::CanPacketEncoder::create_refresh_command(axis.motor), options_.fd) == Bus::Said::Gone) close(*bus, bus->name + ": " + std::strerror(errno));
       }
     }
@@ -255,7 +258,7 @@ void OpenArmHardware::run(const std::stop_token& stop) {
 bool OpenArmHardware::is_connected() const {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   const auto now = Clock::now();
-  return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return Bus::answers(axis, now); }); });
+  return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return axis.answers(now); }); });
 }
 
 std::vector<JointState> OpenArmHardware::state() const {
@@ -281,17 +284,28 @@ std::string OpenArmHardware::trouble() const {
     }
     if (bus->off) add(bus->name + ": the adapter left the bus after errors (bus-off), an order to let go does not reach the arm. Without restart-ms it stays so until the interface is set down and up");
     if (bus->foreign_now(now)) add(bus->name + ": another program commands the motors");
-    if (std::none_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return Bus::answers(axis, now); })) {
+    if (std::none_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return axis.answers(now); })) {
       add(bus->name + ": no motor answers. Is the arm switched on?");
       continue;
     }
     for (const auto& axis : bus->axes) {
-      if (!Bus::answers(axis, now)) add(joints()[axis.joint].name + ": no answer");
-      else if (axis.code >= dm::MOTOR_ERROR_THRESHOLD) add(joints()[axis.joint].name + ": " + dm::motor_error_to_string(axis.code));
+      if (const auto why = axis.trouble(now); !why.empty()) add(joints()[axis.joint].name + ": " + why);
       else if (axis.code == kEnabled && !active) add(joints()[axis.joint].name + ": its motor is on, though the arms are not active. An E-STOP with level 0 lets it go (the arm falls)");
     }
   }
   return out;
+}
+
+std::string OpenArmHardware::trouble(std::size_t joint) const {
+  {
+    std::lock_guard<std::mutex> lock(bus_mutex_);
+    const auto now = Clock::now();
+    for (const auto& bus : buses_)
+      for (const auto& axis : bus->axes)
+        if (axis.joint == joint)
+          if (const auto why = axis.trouble(now); !why.empty()) return why;
+  }
+  return OpenArmBaseHardware::trouble(joint);
 }
 
 void OpenArmHardware::send(const std::vector<double>& target) {
@@ -301,7 +315,7 @@ void OpenArmHardware::send(const std::vector<double>& target) {
   for (auto& bus : buses_) {
     for (auto& axis : bus->axes) {
       if (bus->socket < 0) break;
-      if (axis.joint >= target.size() || !std::isfinite(target[axis.joint]) || !bus->usable(axis, now)) continue;  // a NaN would be packed as -12.5 rad
+      if (axis.limp || axis.joint >= target.size() || !std::isfinite(target[axis.joint]) || !bus->usable(axis, now)) continue;  // a NaN would be packed as -12.5 rad
       using Said = Bus::Said;
       const auto tell = [&](double at) { return bus->write(axis, dm::CanPacketEncoder::create_mit_control_command(axis.motor, {axis.kp, axis.kd, at, 0.0, 0.0}), options_.fd); };
       auto said = Said::Yes;
@@ -322,12 +336,29 @@ void OpenArmHardware::send(const std::vector<double>& target) {
 void OpenArmHardware::send_torque(bool enabled) {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   let_go_ = !enabled;  // on: with the next target, which is the place where each is
-  if (enabled) return;
+  if (enabled) {
+    for (auto& bus : buses_)
+      for (auto& axis : bus->axes) axis.limp = false;
+    return;
+  }
   for (auto& bus : buses_)
-    for (auto& axis : bus->axes) axis.start.reset();
-  for (auto& bus : buses_)
-    for (auto& axis : bus->axes)
-      if (bus->socket >= 0) bus->write(axis, dm::CanPacketEncoder::create_disable_command(axis.motor), options_.fd);  // run() says it again until the motor is off
+    for (auto& axis : bus->axes) let_go(*bus, axis);
+}
+
+void OpenArmHardware::send_joint_torque(std::size_t joint, bool enabled) {
+  std::lock_guard<std::mutex> lock(bus_mutex_);
+  for (auto& bus : buses_) {
+    for (auto& axis : bus->axes) {
+      if (axis.joint != joint) continue;
+      axis.limp = !enabled;
+      if (!enabled) let_go(*bus, axis);
+    }
+  }
+}
+
+void OpenArmHardware::let_go(Bus& bus, Axis& axis) {
+  axis.start.reset();
+  if (bus.socket >= 0) bus.write(axis, dm::CanPacketEncoder::create_disable_command(axis.motor), options_.fd);
 }
 
 }  // namespace openarm_srf

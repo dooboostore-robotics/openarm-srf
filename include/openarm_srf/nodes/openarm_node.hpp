@@ -6,7 +6,6 @@
 #include "openarm_srf/openarm_control.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/time/timer.hpp"
 
 namespace openarm_srf {
 

@@ -17,6 +17,7 @@ English · [한국어](README_KO.md)
 | Device | `openarm_srf::OpenArmBaseHardware` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
 | Real arms | `openarm_srf::OpenArmHardware` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::hardware` |
 | Check | `openarm_srf::check_trajectory` | Looks at a whole trajectory before it goes: joints, numbers, limits, start, speed. Not collisions |
+| Both arms of an app | `openarm_srf::ArmsConfig`, `ArmCheck`, `ArmWalk`, `ArmGoals` | Target `openarm_srf::arms`, there when the build has srf-manipulation: `arms.yaml`, whether a way touches the other arm or the body, the goals to a controller one after the other |
 | Simulator | `openarm_srf::simulator::SimulatedOpenArmHardware` | The same device, plugged into a robot of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) |
 
 The code does not ask for the version of the OpenArm. Joint names, limits and the kind of finger come from the URDF (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 and v2.0 are two robot descriptions. v1.0 is the one that was run.
@@ -82,11 +83,25 @@ ctest --test-dir build --output-on-failure   # needs no arm
 
 The simulator is added by the CMake of the app, after srf-simulator: `add_subdirectory(<openarm-srf>/simulator …)`, target `openarm_srf::simulator`.
 
+## Viewer plugins
+
+The arms in the viewers of [srf-viz](https://github.com/dooboostore-robotics/srf-viz): each joint with its load, fault and torque, moving them by sliders, dragging the hand in 3D with a preview of the planned way, home pose, stop. `add_subdirectory(<openarm-srf>/viz …)` after srf-viz, srf-manipulation and openarm-srf.
+
+| Viewer | Target | In the `main` |
+|---|---|---|
+| Web | `openarm_srf::viz_web` | `openarm_srf::viz::register_web_plugin(registry, teleop)` with an `ArmTeleop` |
+| Qt | `openarm_srf::viz_qt` | `OpenArmQtPlugin(model, arms, screen)` with an `ArmsModel` |
+| Terminal | `openarm_srf::viz_tui` | `OpenArmTuiPlugin(arms, check)` |
+
+- `viz/core/` is what the three share: `ArmTeleop` (the commands to the arms), `ArmMover` (the rules of sliders, home pose and stop), `ArmsModel` (what is shown). Each open web page has its own `viz/web/arm_page` in the viewer and calls it every 0.1 s while it moves the arms. The page is `viz/web/front/` → `artifacts/viz/web/openarm_srf.js`.
+- The App of the viewer needs `executor_threads` > 0 and `ArmTeleop::remappings(arms)`.
+- A node of the app that moves the arms by itself is given as `also_stop`, so that **stop** switches it off too. tests/openarm does it with its phones.
+
 ## Not here yet
 
 - A run on real arms.
 - The meshes and the URDF of the OpenArm: they are read from [openarm_description](https://github.com/enactic/openarm_description).
 - Gravity compensation. The arms stand a few degrees under their target because of their weight.
-- Collision checks. The app brings them, with `set_guard` and [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) (`SelfCollision`), as tests/openarm does.
+- Collision checks by itself. The app puts `ArmCheck::guard` in with `set_guard`, as tests/openarm does.
 
 MIT License. OpenArm is by Enactic, Inc. This repository is not affiliated with them.

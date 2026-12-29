@@ -17,6 +17,7 @@
 | 장치 | `openarm_srf::OpenArmBaseHardware` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
 | 진짜 팔 | `openarm_srf::OpenArmHardware` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::hardware` |
 | 검사 | `openarm_srf::check_trajectory` | 궤적을 보내기 전에 통째로 본다: 관절 · 숫자 · 한계 · 시작 · 빠르기. 충돌은 안 본다 |
+| 앱의 두 팔 | `openarm_srf::ArmsConfig` · `ArmCheck` · `ArmWalk` · `ArmGoals` | 타깃 `openarm_srf::arms`, 빌드에 srf-manipulation 이 있으면 생긴다: `arms.yaml`, 가는 길이 다른 팔이나 몸에 닿나, 제어기에 잇달아 보내는 목표 |
 | 시뮬레이터 | `openarm_srf::simulator::SimulatedOpenArmHardware` | 같은 장치, [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 로봇에 꽂는다 |
 
 OpenArm 의 버전은 코드에서 가르지 않는다. 관절 이름 · 한계 · 손가락의 종류는 URDF 에서 읽는다 (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 과 v2.0 은 서로 다른 로봇 설명이다. 돌려 본 것은 v1.0 이다.
@@ -82,11 +83,25 @@ ctest --test-dir build --output-on-failure   # 팔은 없어도 된다
 
 시뮬레이터는 앱의 CMake 에서 srf-simulator 다음에 더한다: `add_subdirectory(<openarm-srf>/simulator …)`, 타깃 `openarm_srf::simulator`.
 
+## 뷰어 플러그인
+
+[srf-viz](https://github.com/dooboostore-robotics/srf-viz) 화면의 두 팔: 관절마다 부하 · 오류 · 토크, 막대로 움직이기, 3D 에서 손을 끌어 계획한 길을 미리 보기, 기본자세, 멈추기. srf-viz · srf-manipulation · openarm-srf 다음에 `add_subdirectory(<openarm-srf>/viz …)`.
+
+| 화면 | 타깃 | `main` 에서 |
+|---|---|---|
+| 웹 | `openarm_srf::viz_web` | `openarm_srf::viz::register_web_plugin(registry, teleop)`, `ArmTeleop` 하나와 |
+| Qt | `openarm_srf::viz_qt` | `OpenArmQtPlugin(model, arms, screen)`, `ArmsModel` 하나와 |
+| 터미널 | `openarm_srf::viz_tui` | `OpenArmTuiPlugin(arms, check)` |
+
+- `viz/core/` 는 셋이 같이 쓴다: `ArmTeleop` (팔 명령), `ArmMover` (막대 · 기본자세 · 멈추기의 규칙), `ArmsModel` (보여 줄 값). 웹 화면은 열린 것마다 `viz/web/arm_page` 하나를 두고 움직이는 동안 0.1 초마다 부른다. 웹 칸은 `viz/web/front/` → `artifacts/viz/web/openarm_srf.js`.
+- 화면의 App 은 `executor_threads` > 0 이고 `ArmTeleop::remappings(arms)` 를 가져야 한다.
+- 팔을 스스로 움직이는 앱의 노드는 `also_stop` 으로 준다: **멈추기** 가 그것도 끈다. tests/openarm 이 폰을 그렇게 한다.
+
 ## 아직 없는 것
 
 - 진짜 팔에서 돌려 본 것.
 - OpenArm 의 메시와 URDF: [openarm_description](https://github.com/enactic/openarm_description) 에서 읽는다.
 - 중력 보상. 팔이 무게로 목표보다 몇 도 아래에 선다.
-- 충돌 확인. 앱이 `set_guard` 와 [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) 의 `SelfCollision` 으로 넣는다. tests/openarm 이 그렇게 한다.
+- 저절로 하는 충돌 확인. 앱이 `ArmCheck::guard` 를 `set_guard` 로 넣는다. tests/openarm 이 그렇게 한다.
 
 MIT 라이선스. OpenArm 은 Enactic, Inc. 의 것이고 이 저장소는 그 회사와 관계없다.

@@ -32,6 +32,14 @@ add_library(openarm_srf::openarm_srf ALIAS openarm_srf)
 target_include_directories(openarm_srf PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(openarm_srf PUBLIC srf_engine::srf_engine)
 
+# Both arms as an app sets them up: arms.yaml, the collision check, the goals to a controller. For the nodes of an app and for the screens (viz/).
+if(TARGET srf_manipulation::srf_manipulation)
+  add_library(openarm_srf_arms STATIC src/arms/arms_config.cpp src/arms/arm_check.cpp src/arms/arm_walk.cpp src/arms/arm_goals.cpp)
+  add_library(openarm_srf::arms ALIAS openarm_srf_arms)
+  target_link_libraries(openarm_srf_arms PUBLIC openarm_srf srf_manipulation::srf_manipulation)
+  target_compile_options(openarm_srf_arms PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 # The real arms (SocketCAN, Linux). From openarm_can of the maker (Apache-2.0) only the packing of the motor messages is used, so its CMake (CLI11, tools) stays out.
 # Another checkout: -DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>
 option(OPENARM_SRF_BUILD_HARDWARE "Build the real arms (CAN)" ON)

@@ -12,7 +12,7 @@ English · [한국어](README_KO.md)
 
 | Layer | Class | What it does |
 |---|---|---|
-| Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Starts the device, registers it with `context.devices()`, publishes `diagnostics` |
+| Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Registers the device with `context.devices()`, publishes `diagnostics`, and gives the arms the [states of a ROS 2 driver](#states) |
 | Control | `openarm_srf::OpenArmControl` | State `position`, `velocity`, `effort` and command `position` of each joint |
 | Device | `openarm_srf::OpenArmBaseHardware` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
 | Real arms | `openarm_srf::OpenArmHardware` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::hardware` |
@@ -31,25 +31,38 @@ app.context().devices().start();
 
 An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
 
+## States
+
+`OpenArmNode` is a [`LifecycleNode`](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle.md), as the driver of a ROS 2 robot.
+
+| Transition | The arms |
+|---|---|
+| `configure` | The device is opened and the joints are read. No motor is told anything |
+| `activate` | They get their torque at the pose they have. Refused, with the reason, while a joint is silent or far outside its limits, while the E-STOP is on, or with `torque = false` |
+| `deactivate` | **They fall**, the grippers let go. The joints are still read |
+| `cleanup` | The device is closed |
+
+The node goes to active by itself. For real arms create it with `{{"autostart_node", false}}`, call `configure()`, and let a person activate it (`openarm/change_state`). A cable that is out changes no state: a bus that is gone for a moment must not drop the arms. A node that was active once goes on telling the motors to stay off until its program ends.
+
 ## The real arms
 
 ```cpp
 openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // the rest as above
 ```
 
-`CanOptions`: the two interfaces, `fd` (CAN FD, on), `torque` (`false`: no motor is switched on or told a target), and the gains, by default the ones of the maker's driver. The interfaces have to be up. When one is down, `trouble()` and `diagnostics` give the command.
+`CanOptions`: the two interfaces, `fd` (CAN FD, on), `torque` (`false`: no motor is switched on or told a target, `activate` is refused), and the gains, by default the ones of the maker's driver. The interfaces have to be up. When one is down, `trouble()` and `diagnostics` give the command.
 
-- The first cycle of the control loop switches the motors on, at the pose they have. No joint sets off by itself, but an arm that is held up sinks a few degrees under its weight.
+- After `activate` the next cycle of the control loop switches the motors on, at the pose they have. No joint sets off by itself, but an arm that is held up sinks a few degrees under its weight.
 - **`stop()` and `disconnect()` let the torque go: the arms fall.** `trouble()` then names the motors that did not say that they let go.
-- **A process that is killed (`kill -9`) leaves the motors holding their last target.** Hold the arms and switch their power off.
-- **A motor that went off gets its torque again by itself** when it answers again, at the place it has then. Not while `ReleaseTorque` is on.
+- **A process that is killed (`kill -9`) leaves the motors holding their last target.** Hold the arms and switch their power off. The next program does not let them go by itself: `trouble()` names the motors that are still on, and `ReleaseTorque` lets them go.
+- **A motor that went off gets its torque again by itself** when it answers again, at the place it has then. Not while `ReleaseTorque` is on or the node is not active.
 - When a joint comes in more than 0.2 rad (a sliding finger 10 mm) outside its limits, no joint that comes in gets torque: its zero is wrong, or the two arms are swapped. Two swapped arms that both hang down are not noticed.
 
 ## E-STOP
 
 | Level | Arms | Grippers | After the reset |
 |---|---|---|---|
-| `EStop::ReleaseTorque` (0) | **fall** | let go | the torque comes back where they fell |
+| `EStop::ReleaseTorque` (0) | **fall** | let go | the torque comes back where they fell, if the node is active |
 | `EStop::HoldTorque` (1) | stand still | keep their grip | as they are |
 
 After the reset only a new target moves them. The device presses level 1 itself when its guard gives a reason; `stopped_by()` tells it. More: [architecture](docs/architecture.md).

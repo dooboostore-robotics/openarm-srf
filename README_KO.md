@@ -12,7 +12,7 @@
 
 | 층 | 클래스 | 하는 일 |
 |---|---|---|
-| 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 켜고 `context.devices()` 에 올리고 `diagnostics` 를 낸다 |
+| 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 `context.devices()` 에 올리고 `diagnostics` 를 내고, 팔에 [ROS 2 드라이버의 상태](#상태)를 준다 |
 | 제어 | `openarm_srf::OpenArmControl` | 관절마다 상태 `position` · `velocity` · `effort`, 명령 `position` |
 | 장치 | `openarm_srf::OpenArmBaseHardware` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
 | 진짜 팔 | `openarm_srf::OpenArmHardware` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::hardware` |
@@ -31,25 +31,38 @@ app.context().devices().start();
 
 제어기까지 갖춘 앱: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
 
+## 상태
+
+`OpenArmNode` 는 ROS 2 로봇의 드라이버처럼 [`LifecycleNode`](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle_KO.md) 다.
+
+| 전이 | 팔은 |
+|---|---|
+| `configure` | 장치를 열고 관절을 읽는다. 모터에는 아무 말도 하지 않는다 |
+| `activate` | 지금 자세에서 토크를 얻는다. 조용하거나 한계에서 크게 벗어난 관절이 있을 때, E-STOP 이 걸려 있을 때, `torque = false` 일 때는 까닭과 함께 거절한다 |
+| `deactivate` | **떨어진다**. 그리퍼는 놓는다. 관절은 계속 읽는다 |
+| `cleanup` | 장치를 닫는다 |
+
+노드는 저절로 active 까지 간다. 진짜 팔이면 `{{"autostart_node", false}}` 로 만들고 `configure()` 를 부른 뒤, 사람이 activate 하게 한다 (`openarm/change_state`). 케이블이 빠져도 상태는 바뀌지 않는다: 버스가 잠깐 끊겼다고 팔이 떨어지면 안 된다. 한 번 active 였던 노드는 프로그램이 끝날 때까지 모터에 계속 꺼져 있으라고 말한다.
+
 ## 진짜 팔
 
 ```cpp
 openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // 나머지는 위와 같다
 ```
 
-`CanOptions`: 인터페이스 둘, `fd` (CAN FD, 켜짐), `torque` (`false`: 모터를 켜지 않고 목표도 보내지 않는다), 그리고 모터의 세기 (기본은 제조사 드라이버의 값). 인터페이스가 올라와 있어야 한다. 내려가 있으면 `trouble()` 과 `diagnostics` 가 올리는 명령을 알려 준다.
+`CanOptions`: 인터페이스 둘, `fd` (CAN FD, 켜짐), `torque` (`false`: 모터를 켜지 않고 목표도 보내지 않는다. `activate` 도 거절한다), 그리고 모터의 세기 (기본은 제조사 드라이버의 값). 인터페이스가 올라와 있어야 한다. 내려가 있으면 `trouble()` 과 `diagnostics` 가 올리는 명령을 알려 준다.
 
-- 제어 루프의 첫 바퀴가 모터를 지금 자세에서 켠다. 저절로 출발하는 관절은 없지만, 들려 있던 팔은 무게로 몇 도 처진다.
+- `activate` 다음의 제어 루프 한 바퀴가 모터를 지금 자세에서 켠다. 저절로 출발하는 관절은 없지만, 들려 있던 팔은 무게로 몇 도 처진다.
 - **`stop()` 과 `disconnect()` 는 토크를 푼다: 팔이 떨어진다.** 그 뒤 `trouble()` 이, 풀었다고 답하지 않은 모터를 알려 준다.
-- **강제로 죽은 프로세스 (`kill -9`) 는 모터가 마지막 목표를 쥔 채로 남긴다.** 팔을 받치고 전원을 끈다.
-- **꺼졌던 모터는 다시 답하면 저절로 토크를 얻는다.** 그때 있는 자리에서다. `ReleaseTorque` 가 걸려 있는 동안은 아니다.
+- **강제로 죽은 프로세스 (`kill -9`) 는 모터가 마지막 목표를 쥔 채로 남긴다.** 팔을 받치고 전원을 끈다. 다음에 켠 프로그램이 저절로 풀지는 않는다: 아직 켜진 모터는 `trouble()` 이 이름으로 말하고, `ReleaseTorque` 가 푼다.
+- **꺼졌던 모터는 다시 답하면 저절로 토크를 얻는다.** 그때 있는 자리에서다. `ReleaseTorque` 가 걸려 있거나 노드가 active 가 아니면 아니다.
 - 새로 들어온 관절이 한계에서 0.2 rad (미끄러지는 손가락은 10 mm) 넘게 벗어나 있으면, 새로 들어오는 관절 모두에 토크를 주지 않는다: 영점이 틀렸거나 두 팔이 바뀌었다. 바뀐 두 팔이 모두 늘어져 있으면 알아채지 못한다.
 
 ## E-STOP
 
 | 값 | 팔 | 그리퍼 | 풀면 |
 |---|---|---|---|
-| `EStop::ReleaseTorque` (0) | **떨어진다** | 놓는다 | 떨어진 자리에서 토크가 돌아온다 |
+| `EStop::ReleaseTorque` (0) | **떨어진다** | 놓는다 | 노드가 active 면 떨어진 자리에서 토크가 돌아온다 |
 | `EStop::HoldTorque` (1) | 그 자리에 선다 | 계속 쥔다 | 그대로 |
 
 푼 뒤에는 새 목표가 와야 움직인다. 검사 (guard) 가 까닭을 내면 장치가 스스로 1 을 누른다. 까닭은 `stopped_by()` 가 알려 준다. 자세한 것: [구조](docs/architecture_KO.md).

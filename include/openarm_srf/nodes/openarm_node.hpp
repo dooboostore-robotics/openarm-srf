@@ -5,20 +5,33 @@
 
 #include "openarm_srf/openarm_control.hpp"
 #include "openarm_srf/openarm_base_hardware.hpp"
-#include "srf_engine/node.hpp"
+#include "srf_engine/lifecycle/lifecycle_node.hpp"
 
 namespace openarm_srf {
 
-// The one thing to create: starts the arms and registers them with context.devices() as "<name>/control".
+// The one thing to create: registers the arms with context.devices() as "<name>/control" and gives them the states of a ROS 2 driver:
+//   configure   opens the device and reads the joints. No motor gets torque
+//   activate    gives the torque at the pose the arms have. Refused while a joint is silent or far outside its limits, or the E-STOP is on
+//   deactivate  takes the torque: THE ARMS FALL
+//   cleanup     closes the device
+// It goes to active by itself. For real arms set the parameter autostart_node to false, call configure(), and let a person activate.
+// A cable that is out changes no state: a bus that is gone for a moment must not drop the arms.
 // Parameters: control_period 0.01 s (read-only), diagnostics_period 1.0 s, diagnostics_name "OpenArm", hardware_id "".
-// Publishes `diagnostics`: connected, E-STOP, and each joint.
-class OpenArmNode final : public srf_engine::Node {
+// Publishes `diagnostics`: state, connected, E-STOP, and each joint.
+class OpenArmNode final : public srf_engine::LifecycleNode {
  public:
   OpenArmNode(srf_engine::Context& context, OpenArmBaseHardware& device, std::string name = "openarm",
               std::map<std::string, srf_engine::ParamValue> parameters = {});
   ~OpenArmNode() override;
 
   [[nodiscard]] OpenArmControl& control() { return control_; }
+
+ protected:
+  CallbackReturn on_configure(const State& previous) override;
+  CallbackReturn on_activate(const State& previous) override;
+  CallbackReturn on_deactivate(const State& previous) override;
+  CallbackReturn on_cleanup(const State& previous) override;
+  CallbackReturn on_error(const State& previous) override;
 
  private:
   void publish_diagnostics();

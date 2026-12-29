@@ -103,7 +103,7 @@ class Arm {
 };
 
 struct Rig {
-  explicit Rig(bool torque = true, int room = 0)
+  explicit Rig(bool torque = true, int room = 0, bool active = true)
       : device({{"openarm_right_joint1", -2, 2, 1.0, false, false}, {"openarm_right_finger_joint1", 0, 0.044, 0.1, true, true}, {"openarm_left_joint4", 0, 2, 1.0, false, false}}, {.torque = torque},
                [this](const std::string& name, bool) { return name == "can0" ? right.open() : left.open(); }) {
     right.room = room;
@@ -112,6 +112,7 @@ struct Rig {
     left.with(4, [](Motor& m) { m.at = 1.2; });
     device.start();
     std::this_thread::sleep_for(60ms);
+    if (active) CHECK_EQ(torque, device.activate().empty());
   }
   void run(double seconds, std::vector<double> target = {kNaN, kNaN, kNaN}) {
     for (int i = 0; i < std::lround(seconds * 100); ++i) device.write(target, time += 0.01), std::this_thread::sleep_for(10ms);
@@ -161,6 +162,21 @@ SRF_TEST(openarm_can_lets_go_until_it_is_off) {
   CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }));
   rig.right.with(1, [](Motor& m) { m.furthest = 0.0; });
   rig.device.e_stop_reset();
+  rig.run(0.3, {1.0, kNaN, kNaN});
+  CHECK(rig.right.with(1, [](Motor& m) { return m.on && m.furthest < 0.001 && std::abs(m.at + 0.4) < 0.001; }));
+}
+
+SRF_TEST(openarm_can_deactivated_is_off_and_only_an_order_brings_it_back) {
+  Rig rig;
+  rig.run(0.1);
+  rig.right.with(1, [](Motor& m) { m.deaf = 3; });
+  rig.device.deactivate();
+  std::this_thread::sleep_for(60ms);  // nobody calls write()
+  CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }) && !rig.left.with(4, [](Motor& m) { return m.on; }));
+  rig.right.with(1, [](Motor& m) { m.at = -0.4, m.furthest = 0.0; });  // it fell
+  rig.run(0.6, {1.0, kNaN, kNaN});
+  CHECK(!rig.right.with(1, [](Motor& m) { return m.on; }));
+  CHECK(rig.device.activate().empty());
   rig.run(0.3, {1.0, kNaN, kNaN});
   CHECK(rig.right.with(1, [](Motor& m) { return m.on && m.furthest < 0.001 && std::abs(m.at + 0.4) < 0.001; }));
 }
@@ -225,6 +241,20 @@ SRF_TEST(openarm_can_says_which_motors_may_still_hold) {
   rig.device.stop();
   CHECK(rig.device.trouble().find("may still hold: openarm_right_joint1;") != std::string::npos);
   CHECK(rig.device.trouble().ends_with("can1: disconnected"));
+}
+
+SRF_TEST(openarm_can_names_a_motor_that_an_earlier_program_left_on) {
+  for (const bool let_go : {false, true}) {
+    Rig rig(true, 0, false);
+    rig.right.with(1, [](Motor& m) { m.on = true, m.target = m.at; });
+    rig.run(0.1);
+    CHECK(rig.device.trouble().starts_with("openarm_right_joint1: its motor is on"));
+    CHECK_EQ(0, rig.right.with(1, [](Motor& m) { return m.orders; }));  // it does not drop the arm by itself
+    if (let_go) rig.device.e_stop(), std::this_thread::sleep_for(60ms);
+    rig.device.stop();
+    CHECK_EQ(let_go, !rig.right.with(1, [](Motor& m) { return m.on; }));
+    CHECK_EQ(let_go, rig.device.trouble().find("may still hold: openarm_right_joint1;") == std::string::npos);
+  }
 }
 
 SRF_TEST(openarm_can_unplugged_comes_back_and_stop_lets_go) {

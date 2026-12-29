@@ -116,6 +116,8 @@ OpenArmHardware::OpenArmHardware(std::vector<Joint> joints, CanOptions options, 
 
 OpenArmHardware::~OpenArmHardware() { stop(); }
 
+std::string OpenArmHardware::activate() { return options_.torque ? OpenArmBaseHardware::activate() : "read only (CanOptions::torque is off)"; }
+
 void OpenArmHardware::start() {
   connect();
   if (!thread_.joinable()) thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
@@ -155,7 +157,7 @@ void OpenArmHardware::disconnect() {
   for (auto& bus : buses_) {
     std::string unknown;
     for (const auto& axis : bus->axes)
-      if (gave_torque_ && (!Bus::answers(axis, now) || axis.code == kEnabled)) unknown += (unknown.empty() ? "" : ", ") + joints()[axis.joint].name;
+      if (axis.code == kEnabled || (gave_torque_ && !Bus::answers(axis, now))) unknown += (unknown.empty() ? "" : ", ") + joints()[axis.joint].name;
     close(*bus, bus->name + ": disconnected" + (unknown.empty() ? "" : ". These did not say that they let go, and may still hold: " + unknown));
   }
   lock.unlock();
@@ -268,6 +270,7 @@ std::vector<JointState> OpenArmHardware::state() const {
 
 std::string OpenArmHardware::trouble() const {
   std::string out = OpenArmBaseHardware::trouble();
+  const bool active = is_active();  // not under bus_mutex_: write() takes the two the other way round
   const auto add = [&out](const std::string& text) { out += (out.empty() ? "" : "; ") + text; };
   std::lock_guard<std::mutex> lock(bus_mutex_);
   const auto now = Clock::now();
@@ -285,6 +288,7 @@ std::string OpenArmHardware::trouble() const {
     for (const auto& axis : bus->axes) {
       if (!Bus::answers(axis, now)) add(joints()[axis.joint].name + ": no answer");
       else if (axis.code >= dm::MOTOR_ERROR_THRESHOLD) add(joints()[axis.joint].name + ": " + dm::motor_error_to_string(axis.code));
+      else if (axis.code == kEnabled && !active) add(joints()[axis.joint].name + ": its motor is on, though the arms are not active. An E-STOP with level 0 lets it go (the arm falls)");
     }
   }
   return out;

@@ -31,7 +31,8 @@ struct JointState {
 };
 
 // The arms of one robot: the real ones and the simulated ones are both this. One device for both arms, because one E-STOP stops both.
-// Every target passes here before it reaches a motor (send()), in this order: the E-STOP, the limits, the speed.
+// Every target passes here before it reaches a motor (send()), in this order: is it active, the E-STOP, the limits, the speed.
+// It begins without torque: the joints are read and no motor is told anything until activate()
 class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
  public:
   explicit OpenArmBaseHardware(std::vector<Joint> joints) : joints_(std::move(joints)), motion_(joints_.size()) {}
@@ -39,6 +40,12 @@ class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
   [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }
   [[nodiscard]] virtual std::vector<JointState> state() const = 0;  // in the order of joints()
   [[nodiscard]] virtual std::string trouble() const;  // what is wrong with the link, a motor or a joint, in words. Empty: nothing
+
+  // Gives the torque, at the pose the arms have: only a new target moves them, none from before. "": done. Otherwise why not, and nothing has changed:
+  // a joint has not told where it is or is far outside its limits, or the E-STOP is on
+  [[nodiscard]] virtual std::string activate();
+  void deactivate();  // takes the torque: THE ARMS FALL, the grippers let go. A motor that is back later is told so too. The reset of an E-STOP does not give it back
+  [[nodiscard]] bool is_active() const;
 
   // Targets in the order of joints(), NaN = nothing new for that joint. time: s, of the control loop. Call it every cycle: the targets walk with it.
   // Nothing is sent to a joint that has not told where it is, and its first target starts there. A joint that lost its torque and fell stays where it fell until a new target
@@ -79,12 +86,14 @@ class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
     bool placed = false;  // has told where it is since it was connected
   };
   void stay(const std::vector<JointState>& now);  // mutex_ held
+  void forget();                                  // mutex_ held. As if the joints were new: they stay where they are until a new target
   static double held(const Motion& motion, double at);
 
   const std::vector<Joint> joints_;
   mutable std::mutex mutex_;  // held while something is sent, so nothing slips out after e_stop() returned
   std::vector<Motion> motion_;
   std::optional<srf_engine::hardware::EStop> e_stop_;
+  bool active_ = false, let_go_ = false;  // let_go_: deactivate() took the torque
   double last_write_ = -1.0, let_go_at_ = 0.0;
   Guard guard_;
   bool fresh_ = true;

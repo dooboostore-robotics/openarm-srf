@@ -14,7 +14,7 @@ using srf_engine::hardware::EStop;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 struct Arm final : OpenArmBaseHardware {  // one joint and a gripper that go at once where they are told
-  Arm() : OpenArmBaseHardware({{"joint", -1.0, 2.0, 1.0, false}, {"finger", 0.0, 0.044, 0.1, true}}) {}
+  explicit Arm(bool on = true) : OpenArmBaseHardware({{"joint", -1.0, 2.0, 1.0, false}, {"finger", 0.0, 0.044, 0.1, true}}) { if (on) (void)activate(), torque_told = false; }
   void start() override {}
   void stop() override {}
   void connect() override { linked = true; }
@@ -50,6 +50,54 @@ SRF_TEST(openarm_starts_where_it_is_and_never_jumps) {
   arm.run(9.0, 0.02, 3.0);
   CHECK_NEAR(2.0, arm.at[0], 1e-6);  // the limit
   CHECK(arm.fastest <= 0.0101);
+}
+
+SRF_TEST(openarm_nothing_is_told_before_it_is_active) {
+  Arm arm(false);
+  arm.torque = false;  // the motors are off
+  arm.run(0.9, 0.02, 1.0);
+  CHECK(arm.sent == 0 && !arm.torque_told && !arm.is_active());
+  arm.e_stop();
+  CHECK(!arm.activate().empty());
+  arm.e_stop_reset();
+  CHECK(!arm.e_stop_level() && !arm.torque);  // the reset gives no torque that nobody had
+  arm.at[1] = kNaN;
+  CHECK(arm.activate().find("finger") != std::string::npos);
+  arm.at = {3.0, 0.01};
+  CHECK(arm.trouble().find("joint") != std::string::npos);  // said while it is only read
+  CHECK(arm.activate().find("limits") != std::string::npos);
+  arm.at[0] = 0.5, arm.disconnect();
+  CHECK(!arm.activate().empty() && !arm.torque && !arm.is_active());
+  arm.connect();
+  CHECK(arm.activate().empty() && arm.torque && arm.is_active());
+  arm.run(0.9, 0.02, 1.0);
+  CHECK_NEAR(0.5, arm.at[0], 1e-9);  // what was commanded before does not move it
+  arm.run(0.7, 0.02, 1.0);
+  CHECK_NEAR(0.7, arm.at[0], 1e-6);
+}
+
+SRF_TEST(openarm_deactivated_lets_go_and_comes_back_where_it_fell) {
+  Arm arm;
+  arm.run(1.5, 0.01, 0.6);
+  arm.run(1.4, 0.01, 2.0);
+  arm.deactivate();
+  CHECK(!arm.torque && !arm.is_active());  // without waiting for the control loop
+  const int before = arm.sent;
+  arm.at[0] = -0.4;  // fell
+  arm.torque = true;  // plugged in again
+  arm.run(1.3, 0.01, 0.6);
+  CHECK(!arm.torque && arm.sent == before);
+  arm.e_stop(), arm.e_stop_reset();
+  arm.run(1.2, 0.01, 0.6);
+  CHECK(!arm.torque && arm.sent == before);
+  const auto stream = [&arm](int from, int to) { for (int i = from; i < to; ++i) arm.write({0.005 * i, 0.01}, arm.time += 0.01); };
+  stream(0, 60);  // a trajectory that goes on all the time is an old one too
+  CHECK(arm.activate().empty() && arm.torque);
+  stream(60, 200);
+  CHECK_NEAR(-0.4, arm.at[0], 1e-9);
+  arm.run(1.2, 0.01, 0.6);
+  arm.run(0.0, 0.01, 1.0);
+  CHECK_NEAR(0.0, arm.at[0], 1e-6);
 }
 
 SRF_TEST(openarm_control_loop_that_stood_still_does_not_make_it_jump) {

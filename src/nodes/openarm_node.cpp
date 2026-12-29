@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-#include "srf_control/control_manager.hpp"
+#include "srf_engine/device/device_manager.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/util/strings.hpp"
 
@@ -12,22 +12,22 @@ namespace openarm_srf {
 
 using srf_engine::msgs::DiagnosticStatus;
 
-OpenArmNode::OpenArmNode(srf_engine::Context& context, srf_control::ControlManager& controls, OpenArmBaseHardware& device, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
-    : Node(context, std::move(name), std::move(parameters)), controls_(controls), device_(device), control_(device) {
+OpenArmNode::OpenArmNode(srf_engine::Context& context, OpenArmBaseHardware& device, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
+    : Node(context, std::move(name), std::move(parameters)), device_(device), control_(device) {
   const auto positive = [](double value) { return value > 0.0; };
   const double period = declare_parameter<double>("control_period", 0.01, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true}, positive);
   const double diagnostics_period = declare_parameter<double>("diagnostics_period", 1.0, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true}, positive);
   diagnostics_name_ = declare_parameter<std::string>("diagnostics_name", "OpenArm");
   hardware_id_ = declare_parameter<std::string>("hardware_id", "");
   device_.start();
-  if (!controls_.add(control_, this->name() + "/control", period, period)) logger().warn("OpenArmNode: could not register control '%s/control'", this->name().c_str());
+  if (!context.devices().add(control_, this->name() + "/control", period, period)) logger().warn("OpenArmNode: could not register control '%s/control'", this->name().c_str());
   diagnostics_timer_ = create_timer(diagnostics_period, [this] { publish_diagnostics(); });
 }
 
 OpenArmNode::~OpenArmNode() {
   shutdown();  // no callback touches the members below after this
   diagnostics_timer_.cancel();
-  controls_.remove(name() + "/control");
+  context().devices().remove(name() + "/control");
   device_.stop();
 }
 

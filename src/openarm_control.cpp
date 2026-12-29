@@ -11,8 +11,8 @@ constexpr double kSilent = 0.1;  // s: a motor that is silent for longer is lost
 
 OpenArmControl::OpenArmControl(OpenArmBaseHardware& device) : device_(device) {
   for (const auto& joint : device.joints()) {
-    for (const char* value : {"/position", "/velocity", "/effort"}) states_.push_back(std::make_shared<srf_control::StateInterface>(joint.name + value));
-    commands_.push_back(std::make_shared<srf_control::CommandInterface>(joint.name + "/position", std::numeric_limits<double>::quiet_NaN()));
+    for (const char* value : {"/position", "/velocity", "/effort"}) states_.push_back(std::make_shared<srf_engine::device::StateInterface>(joint.name + value));
+    commands_.push_back(std::make_shared<srf_engine::device::CommandInterface>(joint.name + "/position", std::numeric_limits<double>::quiet_NaN()));
   }
 }
 

@@ -12,7 +12,7 @@
 
 | 층 | 클래스 | 하는 일 |
 |---|---|---|
-| 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 켜고 [srf-control](https://github.com/dooboostore-robotics/srf-control) 에 올리고 `diagnostics` 를 낸다 |
+| 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 켜고 `context.devices()` 에 올리고 `diagnostics` 를 낸다 |
 | 제어 | `openarm_srf::OpenArmControl` | 관절마다 상태 `position` · `velocity` · `effort`, 명령 `position` |
 | 장치 | `openarm_srf::OpenArmBaseHardware` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
 | 진짜 팔 | `openarm_srf::OpenArmHardware` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::hardware` |
@@ -25,9 +25,8 @@ OpenArm 의 버전은 코드에서 가르지 않는다. 관절 이름 · 한계 
 openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf));
 simulator.add_plugin(device, simulator.add_robot(body, app));
 
-srf_control::ControlManager controls(app.context());
-openarm_srf::OpenArmNode arms(app.context(), controls, device);  // controls 가 노드보다 오래 산다
-controls.start();
+openarm_srf::OpenArmNode arms(app.context(), device);
+app.context().devices().start();
 ```
 
 제어기까지 갖춘 앱: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
@@ -57,7 +56,7 @@ openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf), {.right =
 
 ## 빌드 · 시험
 
-CMake 3.25, C++20 컴파일러, git, zlib, zstd, libsodium. srf-engine 과 srf-control 은 옆 폴더에 있으면 그것을, 없으면 GitHub 에서 받는다.
+CMake 3.25, C++20 컴파일러, git, zlib, zstd, libsodium. srf-engine 은 옆 폴더에 있으면 그것을, 없으면 GitHub 에서 받는다.
 
 리눅스에서는 첫 configure 때 제조사의 [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 (Apache-2.0) 도 받는다. 모터 메시지를 싸는 소스 파일 둘이 `openarm_srf::hardware` 에 함께 컴파일된다. 이 저장소에 복사해 둔 것은 없다. 진짜 팔 없이: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. 받아 둔 것이 있으면: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<폴더>`.
 

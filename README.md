@@ -12,7 +12,7 @@ English · [한국어](README_KO.md)
 
 | Layer | Class | What it does |
 |---|---|---|
-| Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Starts the device, registers it with [srf-control](https://github.com/dooboostore-robotics/srf-control), publishes `diagnostics` |
+| Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Starts the device, registers it with `context.devices()`, publishes `diagnostics` |
 | Control | `openarm_srf::OpenArmControl` | State `position`, `velocity`, `effort` and command `position` of each joint |
 | Device | `openarm_srf::OpenArmBaseHardware` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
 | Real arms | `openarm_srf::OpenArmHardware` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::hardware` |
@@ -25,9 +25,8 @@ The code does not ask for the version of the OpenArm. Joint names, limits and th
 openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf));
 simulator.add_plugin(device, simulator.add_robot(body, app));
 
-srf_control::ControlManager controls(app.context());
-openarm_srf::OpenArmNode arms(app.context(), controls, device);  // controls outlives the node
-controls.start();
+openarm_srf::OpenArmNode arms(app.context(), device);
+app.context().devices().start();
 ```
 
 An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
@@ -57,7 +56,7 @@ After the reset only a new target moves them. The device presses level 1 itself 
 
 ## Build and test
 
-CMake 3.25, a C++20 compiler, git, zlib, zstd, libsodium. srf-engine and srf-control are taken from the folder next to this one, or from GitHub when they are not there.
+CMake 3.25, a C++20 compiler, git, zlib, zstd, libsodium. srf-engine is taken from the folder next to this one, or from GitHub when it is not there.
 
 On Linux the first configure also fetches [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 of the maker (Apache-2.0). Two of its source files, which pack the motor messages, are compiled into `openarm_srf::hardware`; nothing of it is copied into this repository. Without the real arms: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. With a checkout of your own: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>`.
 

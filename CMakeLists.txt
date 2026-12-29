@@ -20,18 +20,6 @@ if(NOT TARGET srf_engine::srf_engine)
   endif()
 endif()
 
-# srf_control::srf_control (ros2_control-style hardware interface and its read/write loop): from the parent project, or a srf-control checkout next to this repo.
-if(NOT TARGET srf_control::srf_control)
-  set(SRF_CONTROL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../srf-control" CACHE PATH "srf-control checkout (fetched from GitHub when missing)")
-  if(EXISTS "${SRF_CONTROL_DIR}/CMakeLists.txt")
-    add_subdirectory(${SRF_CONTROL_DIR} srf_control_build)
-  else()
-    include(FetchContent)
-    FetchContent_Declare(srf_control GIT_REPOSITORY https://github.com/dooboostore-robotics/srf-control.git GIT_TAG main GIT_SHALLOW TRUE)
-    FetchContent_MakeAvailable(srf_control)
-  endif()
-endif()
-
 option(OPENARM_SRF_BUILD_TESTS "Build openarm_srf tests" ${PROJECT_IS_TOP_LEVEL})
 
 # The arms as a device (E-STOP, limits, speed), the ros2_control-style hardware interface and the node.
@@ -42,7 +30,7 @@ add_library(openarm_srf STATIC
   src/nodes/openarm_node.cpp)
 add_library(openarm_srf::openarm_srf ALIAS openarm_srf)
 target_include_directories(openarm_srf PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(openarm_srf PUBLIC srf_engine::srf_engine srf_control::srf_control)
+target_link_libraries(openarm_srf PUBLIC srf_engine::srf_engine)
 
 # The real arms (SocketCAN, Linux). From openarm_can of the maker (Apache-2.0) only the packing of the motor messages is used, so its CMake (CLI11, tools) stays out.
 # Another checkout: -DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>

@@ -20,5 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking**: `OpenArmNode` takes no `ControlManager`: it registers the arms with `context.devices()`. The library needs only srf-engine.
 - While a joint that comes in is more than 0.2 rad (a sliding finger 10 mm) outside its limits, no joint that comes in gets its torque.
 - A joint that is more than 0.2 rad from its last target when its motor answers again stays there until a new target. It went back before.

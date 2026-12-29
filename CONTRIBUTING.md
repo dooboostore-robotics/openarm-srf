@@ -17,13 +17,11 @@ Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Getting the code
 
-This repository needs [srf-engine](https://github.com/dooboostore-robotics/srf-engine) and [srf-control](https://github.com/dooboostore-robotics/srf-control).
-CMake looks for them next to this checkout (`../srf-engine`, `../srf-control`); pass `-DSRF_ENGINE_DIR=/path` or `-DSRF_CONTROL_DIR=/path`
-to use another location.
+This repository needs [srf-engine](https://github.com/dooboostore-robotics/srf-engine).
+CMake looks for it next to this checkout (`../srf-engine`); pass `-DSRF_ENGINE_DIR=/path` to use another location.
 
 ```bash
 git clone https://github.com/dooboostore-robotics/srf-engine.git
-git clone https://github.com/dooboostore-robotics/srf-control.git
 git clone https://github.com/dooboostore-robotics/openarm-srf.git
 cd openarm-srf
 ```

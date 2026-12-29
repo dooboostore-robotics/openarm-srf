@@ -2,7 +2,7 @@
 
 # openarm-srf
 
-**OpenArm 두 팔을 [srf](https://github.com/dooboostore-robotics/srf) 에서.** 장치 하나가 양팔과 그리퍼를 맡고, E-STOP 하나가 전부를 세운다. 지금은 시뮬레이터의 팔만 있다. 진짜 팔 (CAN) 은 아직 없다.
+**OpenArm 두 팔을 [srf](https://github.com/dooboostore-robotics/srf) 에서.** 장치 하나가 양팔과 그리퍼를 맡고, E-STOP 하나가 전부를 세운다. 장치는 둘이다: 시뮬레이터의 팔과, CAN 으로 붙는 진짜 팔. **진짜 팔 쪽은 아직 팔에서 돌린 적이 없다.** 시험에서 지어낸 모터로만 돌렸다.
 
 ![오른손을 끌어 놓은 자리까지의 길을 미리 보는 화면](docs/images/openarm.png)
 
@@ -14,7 +14,9 @@
 |---|---|---|
 | 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 켜고 [srf-control](https://github.com/dooboostore-robotics/srf-control) 에 올리고 `diagnostics` 를 낸다 |
 | 제어 | `openarm_srf::OpenArmControl` | 관절마다 상태 `position` · `velocity` · `effort`, 명령 `position` |
-| 장치 | `openarm_srf::OpenArmDevice` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 |
+| 장치 | `openarm_srf::OpenArmDevice` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
+| 진짜 팔 | `openarm_srf::OpenArmCanDevice` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::device` |
+| 검사 | `openarm_srf::check_trajectory` | 궤적을 보내기 전에 통째로 본다: 관절 · 숫자 · 한계 · 시작 · 빠르기. 충돌은 안 본다 |
 | 시뮬레이터 | `openarm_srf::simulator::SimulatedOpenArm` | 같은 장치, [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 로봇에 꽂는다 |
 
 OpenArm 의 버전은 코드에서 가르지 않는다. 관절 이름 · 한계 · 손가락의 종류는 URDF 에서 읽는다 (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 과 v2.0 은 서로 다른 로봇 설명이다. 돌려 본 것은 v1.0 이다.
@@ -30,6 +32,20 @@ controls.start();
 
 제어기까지 갖춘 앱: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
 
+## 진짜 팔
+
+```cpp
+openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // 나머지는 위와 같다
+```
+
+`CanOptions`: 인터페이스 둘, `fd` (CAN FD, 켜짐), `torque` (`false`: 모터를 켜지 않고 목표도 보내지 않는다), 그리고 모터의 세기 (기본은 제조사 드라이버의 값). 인터페이스가 올라와 있어야 한다. 내려가 있으면 `trouble()` 과 `diagnostics` 가 올리는 명령을 알려 준다.
+
+- 제어 루프의 첫 바퀴가 모터를 지금 자세에서 켠다. 저절로 출발하는 관절은 없지만, 들려 있던 팔은 무게로 몇 도 처진다.
+- **`stop()` 과 `disconnect()` 는 토크를 푼다: 팔이 떨어진다.** 그 뒤 `trouble()` 이, 풀었다고 답하지 않은 모터를 알려 준다.
+- **강제로 죽은 프로세스 (`kill -9`) 는 모터가 마지막 목표를 쥔 채로 남긴다.** 팔을 받치고 전원을 끈다.
+- **꺼졌던 모터는 다시 답하면 저절로 토크를 얻는다.** 그때 있는 자리에서다. `ReleaseTorque` 가 걸려 있는 동안은 아니다.
+- 새로 들어온 관절이 한계에서 0.2 rad (미끄러지는 손가락은 10 mm) 넘게 벗어나 있으면, 새로 들어오는 관절 모두에 토크를 주지 않는다: 영점이 틀렸거나 두 팔이 바뀌었다. 바뀐 두 팔이 모두 늘어져 있으면 알아채지 못한다.
+
 ## E-STOP
 
 | 값 | 팔 | 그리퍼 | 풀면 |
@@ -37,11 +53,13 @@ controls.start();
 | `EStop::ReleaseTorque` (0) | **떨어진다** | 놓는다 | 떨어진 자리에서 토크가 돌아온다 |
 | `EStop::HoldTorque` (1) | 그 자리에 선다 | 계속 쥔다 | 그대로 |
 
-푼 뒤에는 새 목표가 와야 움직인다. 자세한 것: [구조](docs/architecture_KO.md).
+푼 뒤에는 새 목표가 와야 움직인다. 검사 (guard) 가 까닭을 내면 장치가 스스로 1 을 누른다. 까닭은 `stopped_by()` 가 알려 준다. 자세한 것: [구조](docs/architecture_KO.md).
 
 ## 빌드 · 시험
 
 CMake 3.25, C++20 컴파일러, git, zlib, zstd, libsodium. srf-engine 과 srf-control 은 옆 폴더에 있으면 그것을, 없으면 GitHub 에서 받는다.
+
+리눅스에서는 첫 configure 때 제조사의 [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 (Apache-2.0) 도 받는다. 모터 메시지를 싸는 소스 파일 둘이 `openarm_srf::device` 에 함께 컴파일된다. 이 저장소에 복사해 둔 것은 없다. 진짜 팔 없이: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. 받아 둔 것이 있으면: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<폴더>`.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
@@ -52,8 +70,9 @@ ctest --test-dir build --output-on-failure   # 팔은 없어도 된다
 
 ## 아직 없는 것
 
-- 진짜 팔 (CAN). OpenArm 의 메시와 URDF 도 여기 없다: [openarm_description](https://github.com/enactic/openarm_description) 에서 읽는다.
+- 진짜 팔에서 돌려 본 것.
+- OpenArm 의 메시와 URDF: [openarm_description](https://github.com/enactic/openarm_description) 에서 읽는다.
 - 중력 보상. 팔이 무게로 목표보다 몇 도 아래에 선다.
-- 충돌 확인.
+- 충돌 확인. 앱이 `set_guard` 와 [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) 의 `SelfCollision` 으로 넣는다. tests/openarm 이 그렇게 한다.
 
 MIT 라이선스. OpenArm 은 Enactic, Inc. 의 것이고 이 저장소는 그 회사와 관계없다.

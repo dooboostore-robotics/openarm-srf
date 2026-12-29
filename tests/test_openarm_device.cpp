@@ -210,6 +210,80 @@ SRF_TEST(openarm_unplugged_and_moved_by_hand_stays_there) {
   CHECK_NEAR(-0.8, arm.at[0], 1e-9);
 }
 
+SRF_TEST(openarm_far_outside_its_limits_nothing_gets_torque) {
+  Arm arm;
+  arm.at[0] = 3.0;  // the limit is 2.0: a wrong zero, or the other arm
+  arm.run(3.0, 0.01, 0.5);
+  arm.run(1.0, 0.02, 0.5);
+  CHECK(std::isnan(arm.last[0]) && std::isnan(arm.last[1]) && arm.at[0] == 3.0 && arm.at[1] == 0.01);
+  CHECK(arm.trouble().find("joint") != std::string::npos);
+  arm.at[0] = 1.5;  // a person moved it
+  arm.run(1.0, 0.02, 0.3);
+  CHECK_NEAR(1.5, arm.at[0], 1e-9);
+  CHECK(arm.trouble().empty() && std::isfinite(arm.last[0]));
+}
+
+SRF_TEST(openarm_a_little_outside_its_limits_does_not_set_off) {
+  Arm arm;
+  arm.at[0] = 2.1;
+  arm.run(2.1, 0.01, 1.0);  // what a controller commands first: the place it read
+  CHECK_NEAR(2.1, arm.at[0], 1e-9);
+  arm.run(2.5, 0.01, 1.0);
+  CHECK_NEAR(2.1, arm.at[0], 1e-9);  // not further out
+  arm.run(1.8, 0.01, 1.0);
+  CHECK_NEAR(1.8, arm.at[0], 1e-6);
+}
+
+SRF_TEST(openarm_a_joint_that_fell_while_it_was_silent_stays_there) {
+  Arm arm;
+  arm.run(1.5, 0.01, 2.0);
+  arm.at[0] = kNaN;
+  arm.run(1.5, 0.01, 0.5);  // the gripper still answers: the link is there
+  arm.at[0] = -0.3;
+  arm.run(1.5, 0.01, 2.0);
+  CHECK_NEAR(-0.3, arm.at[0], 1e-9);
+  arm.run(0.0, 0.01, 1.0);
+  CHECK_NEAR(0.0, arm.at[0], 1e-6);
+  arm.at[0] = kNaN, arm.run(0.0, 0.01, 0.5), arm.at[0] = 3.0;  // back with another zero
+  arm.run(0.0, 0.01, 0.5);
+  CHECK(arm.at[0] == 3.0 && !arm.trouble().empty() && std::isfinite(arm.last[1]));  // the gripper keeps its grip
+}
+
+SRF_TEST(openarm_guard_stops_the_arm_before_the_step_that_is_refused) {
+  Arm arm;
+  int fresh = 0;
+  double wall = 0.8;
+  arm.set_guard([&](const std::vector<double>& target, const std::vector<double>&, bool first) {
+    fresh += first;
+    return target[0] > wall ? std::string("wall") : std::string();
+  });
+  arm.run(0.5, 0.01, 0.5);
+  arm.run(1.5, 0.02, 1.0);
+  CHECK(arm.at[0] <= wall && arm.at[0] > wall - 0.011);
+  CHECK(arm.e_stop_level() == EStop::HoldTorque && arm.stopped_by() == "wall" && arm.torque);
+  arm.run(1.6, 0.03, 0.5);  // nothing moves it on
+  CHECK(arm.at[0] <= wall && fresh == 1);
+  arm.run(1.6, 0.03, 0.6);
+  arm.e_stop_reset();
+  CHECK(!arm.e_stop_level() && arm.stopped_by().empty());
+  arm.run(1.6, 0.03, 0.3);  // the old target does not count
+  CHECK(arm.at[0] <= wall && !arm.e_stop_level() && fresh == 2);
+  arm.run(0.4, 0.03, 1.0);
+  CHECK_NEAR(0.4, arm.at[0], 1e-6);
+}
+
+SRF_TEST(openarm_held_is_what_the_motor_is_told_not_where_the_weight_pulled_it) {
+  Arm arm;
+  arm.run(0.5, 0.01, 0.1);
+  CHECK_NEAR(0.5, arm.held()[0], 1e-9);
+  arm.stuck = true, arm.run(0.6, 0.01, 0.5);  // it hangs 0.1 under its target
+  CHECK_NEAR(0.6, arm.held()[0], 1e-9);
+  arm.run(1.5, 0.01, 1.0);  // something holds it back: no harder than its weight
+  CHECK_NEAR(0.65, arm.held()[0], 1e-9);
+  arm.at[0] = kNaN;
+  CHECK(std::isnan(arm.held()[0]) && std::isfinite(arm.held()[1]));
+}
+
 SRF_TEST(openarm_control_commands_nothing_by_itself) {
   Arm arm;
   OpenArmControl control(arm);

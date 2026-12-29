@@ -12,3 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `OpenArmDevice`: both arms and grippers as one `srf_engine::hardware::Hardware` with the two E-STOP levels, limits from the URDF and a speed limit.
 - `OpenArmControl` and `OpenArmNode`: the arms in srf-control, with `diagnostics`.
 - `simulator/`: `SimulatedOpenArm`, the same device in the physics of srf-simulator.
+- `OpenArmCanDevice` (target `openarm_srf::device`, Linux, CMake option `OPENARM_SRF_BUILD_DEVICE`): the real arms over CAN. Not run on real arms yet, only against made-up motors in the tests. The packing of the motor messages is compiled from the maker's openarm_can 1.4.1 (Apache-2.0), fetched at configure time.
+- `check_trajectory`: looks at a trajectory before it goes, for `refusal()` of `srf_control::JointTrajectoryController`. Not collisions.
+- `OpenArmDevice::held`: what the motors are told, for a controller that must hold the arms where they are.
+- `OpenArmDevice::set_guard` and `stopped_by`: a check of the app in every cycle. When it gives a reason, the device presses its own E-STOP with `HoldTorque`.
+- `OpenArmDevice::trouble`: what is wrong with the link, a motor or a joint, also in `diagnostics`.
+
+### Changed
+
+- While a joint that comes in is more than 0.2 rad (a sliding finger 10 mm) outside its limits, no joint that comes in gets its torque.
+- A joint that is more than 0.2 rad from its last target when its motor answers again stays there until a new target. It went back before.

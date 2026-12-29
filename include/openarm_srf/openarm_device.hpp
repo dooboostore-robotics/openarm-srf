@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <optional>
@@ -16,6 +17,7 @@ struct Joint {
   double lower = 0.0, upper = 0.0;
   double max_speed = 0.0;  // the target goes to a new one this fast, however far away it is
   bool gripper = false;
+  bool slides = false;  // a finger that goes straight (v1.0): m. One that turns: rad
 };
 
 // The joints that have a motor, right arm first: openarm_<right_|left_>joint1 … joint7 and finger_joint1 (the other finger follows it). Limits from the URDF, so v1.0 and v2.0
@@ -36,10 +38,21 @@ class OpenArmDevice : public srf_engine::hardware::Hardware {
 
   [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }
   [[nodiscard]] virtual std::vector<JointState> state() const = 0;  // in the order of joints()
+  [[nodiscard]] virtual std::string trouble() const;  // what is wrong with the link, a motor or a joint, in words. Empty: nothing
 
   // Targets in the order of joints(), NaN = nothing new for that joint. time: s, of the control loop. Call it every cycle: the targets walk with it.
-  // Nothing is sent to a joint that has not told where it is, and its first target starts there
+  // Nothing is sent to a joint that has not told where it is, and its first target starts there. A joint that lost its torque and fell stays where it fell until a new target
+  // While a joint that comes in is far outside its limits, no joint that comes in gets its torque (trouble() names it)
   void write(const std::vector<double>& target, double time);
+
+  // Where each joint would stay if it were stopped now, NaN = silent: what its motor is told, not the place its weight pulled it to. For a controller that stops the arm or starts a way
+  [[nodiscard]] std::vector<double> held() const;
+
+  // Looked at in every cycle, before the targets are sent: a reason (English), and the device presses its own E-STOP with HoldTorque instead of sending them. "": go on.
+  // target: what the motors would be told, measured: where they are, both in the order of joints(), NaN = silent. fresh: after a reset, a new start. Set it before the first write(). It must not call the device
+  using Guard = std::function<std::string(const std::vector<double>& target, const std::vector<double>& measured, bool fresh)>;
+  void set_guard(Guard guard) { guard_ = std::move(guard); }
+  [[nodiscard]] std::string stopped_by() const;  // the reason of the guard. Empty: a person pressed the E-STOP, or it is off
 
   // ReleaseTorque: the arms fall, the grippers let go. The reset gives the torque back at the pose they have then
   // HoldTorque: the arms stay at the pose they have (with the force that carries their weight), the grippers keep their grip
@@ -66,12 +79,16 @@ class OpenArmDevice : public srf_engine::hardware::Hardware {
     bool placed = false;  // has told where it is since it was connected
   };
   void stay(const std::vector<JointState>& now);  // mutex_ held
+  static double held(const Motion& motion, double at);
 
   const std::vector<Joint> joints_;
   mutable std::mutex mutex_;  // held while something is sent, so nothing slips out after e_stop() returned
   std::vector<Motion> motion_;
   std::optional<srf_engine::hardware::EStop> e_stop_;
   double last_write_ = -1.0, let_go_at_ = 0.0;
+  Guard guard_;
+  bool fresh_ = true;
+  std::string stopped_by_, misplaced_;
 };
 
 }  // namespace openarm_srf

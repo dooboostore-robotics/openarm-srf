@@ -42,6 +42,8 @@ void OpenArmNode::publish_diagnostics() {
   status.hardware_id = hardware_id_.value();
   status.level = !connected ? 2 : !known || level ? 1 : 0;
   status.message = !connected ? "not connected" : !known ? "a joint has not told where it is" : level ? "E-STOP" : "ok";
+  for (const auto& why : {device_.stopped_by(), device_.trouble()})
+    if (!why.empty()) status.message += ": " + why;
   const auto add = [&status](std::string key, std::string value) { status.values.push_back({std::move(key), std::move(value)}); };
   add("connected", connected ? "true" : "false");
   add("e_stop_level", level ? srf_engine::hardware::to_number(*level) : "");

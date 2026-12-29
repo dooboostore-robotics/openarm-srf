@@ -2,7 +2,7 @@ English · [한국어](README_KO.md)
 
 # openarm-srf
 
-**The two arms of OpenArm in [srf](https://github.com/dooboostore-robotics/srf).** One device for both arms and their grippers, one E-STOP that stops all of it. Only the simulated arms exist so far. The real ones (CAN) are not here yet.
+**The two arms of OpenArm in [srf](https://github.com/dooboostore-robotics/srf).** One device for both arms and their grippers, one E-STOP that stops all of it. There are two of them: the simulated arms, and the real ones over CAN. **The real ones have never been run on an arm yet**, only against motors that are made up in the tests.
 
 ![Web viewer: the way of the right hand to where it was dragged, before the arm goes](docs/images/openarm.png)
 
@@ -14,7 +14,9 @@ English · [한국어](README_KO.md)
 |---|---|---|
 | Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Starts the device, registers it with [srf-control](https://github.com/dooboostore-robotics/srf-control), publishes `diagnostics` |
 | Control | `openarm_srf::OpenArmControl` | State `position`, `velocity`, `effort` and command `position` of each joint |
-| Device | `openarm_srf::OpenArmDevice` | What every target passes before it reaches a motor: E-STOP, limits, speed |
+| Device | `openarm_srf::OpenArmDevice` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
+| Real arms | `openarm_srf::OpenArmCanDevice` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::device` |
+| Check | `openarm_srf::check_trajectory` | Looks at a whole trajectory before it goes: joints, numbers, limits, start, speed. Not collisions |
 | Simulator | `openarm_srf::simulator::SimulatedOpenArm` | The same device, plugged into a robot of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) |
 
 The code does not ask for the version of the OpenArm. Joint names, limits and the kind of finger come from the URDF (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 and v2.0 are two robot descriptions. v1.0 is the one that was run.
@@ -30,6 +32,20 @@ controls.start();
 
 An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
 
+## The real arms
+
+```cpp
+openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // the rest as above
+```
+
+`CanOptions`: the two interfaces, `fd` (CAN FD, on), `torque` (`false`: no motor is switched on or told a target), and the gains, by default the ones of the maker's driver. The interfaces have to be up. When one is down, `trouble()` and `diagnostics` give the command.
+
+- The first cycle of the control loop switches the motors on, at the pose they have. No joint sets off by itself, but an arm that is held up sinks a few degrees under its weight.
+- **`stop()` and `disconnect()` let the torque go: the arms fall.** `trouble()` then names the motors that did not say that they let go.
+- **A process that is killed (`kill -9`) leaves the motors holding their last target.** Hold the arms and switch their power off.
+- **A motor that went off gets its torque again by itself** when it answers again, at the place it has then. Not while `ReleaseTorque` is on.
+- When a joint comes in more than 0.2 rad (a sliding finger 10 mm) outside its limits, no joint that comes in gets torque: its zero is wrong, or the two arms are swapped. Two swapped arms that both hang down are not noticed.
+
 ## E-STOP
 
 | Level | Arms | Grippers | After the reset |
@@ -37,11 +53,13 @@ An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboos
 | `EStop::ReleaseTorque` (0) | **fall** | let go | the torque comes back where they fell |
 | `EStop::HoldTorque` (1) | stand still | keep their grip | as they are |
 
-After the reset only a new target moves them. More: [architecture](docs/architecture.md).
+After the reset only a new target moves them. The device presses level 1 itself when its guard gives a reason; `stopped_by()` tells it. More: [architecture](docs/architecture.md).
 
 ## Build and test
 
 CMake 3.25, a C++20 compiler, git, zlib, zstd, libsodium. srf-engine and srf-control are taken from the folder next to this one, or from GitHub when they are not there.
+
+On Linux the first configure also fetches [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 of the maker (Apache-2.0). Two of its source files, which pack the motor messages, are compiled into `openarm_srf::device`; nothing of it is copied into this repository. Without the real arms: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. With a checkout of your own: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>`.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
@@ -52,8 +70,9 @@ The simulator is added by the CMake of the app, after srf-simulator: `add_subdir
 
 ## Not here yet
 
-- The real arms (CAN). The meshes and the URDF of the OpenArm are not here either: they are read from [openarm_description](https://github.com/enactic/openarm_description).
+- A run on real arms.
+- The meshes and the URDF of the OpenArm: they are read from [openarm_description](https://github.com/enactic/openarm_description).
 - Gravity compensation. The arms stand a few degrees under their target because of their weight.
-- Collision checks.
+- Collision checks. The app brings them, with `set_guard` and [srf-manipulation](https://github.com/dooboostore-robotics/srf-manipulation) (`SelfCollision`), as tests/openarm does.
 
 MIT License. OpenArm is by Enactic, Inc. This repository is not affiliated with them.

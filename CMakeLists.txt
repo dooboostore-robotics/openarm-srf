@@ -38,18 +38,39 @@ option(OPENARM_SRF_BUILD_TESTS "Build openarm_srf tests" ${PROJECT_IS_TOP_LEVEL}
 add_library(openarm_srf STATIC
   src/openarm_control.cpp
   src/openarm_device.cpp
+  src/trajectory_check.cpp
   src/nodes/openarm_node.cpp)
 add_library(openarm_srf::openarm_srf ALIAS openarm_srf)
 target_include_directories(openarm_srf PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(openarm_srf PUBLIC srf_engine::srf_engine srf_control::srf_control)
 
+# The real arms (SocketCAN, Linux). From openarm_can of the maker (Apache-2.0) only the packing of the motor messages is used, so its CMake (CLI11, tools) stays out.
+# Another checkout: -DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>
+option(OPENARM_SRF_BUILD_DEVICE "Build the real arms (CAN)" ON)
+if(OPENARM_SRF_BUILD_DEVICE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  include(FetchContent)
+  FetchContent_Declare(openarm_can GIT_REPOSITORY https://github.com/enactic/openarm_can.git GIT_TAG bfd4e52194aefe38389fa6e670be3738136facb9 SOURCE_SUBDIR no_cmake)  # 1.4.1
+  FetchContent_MakeAvailable(openarm_can)
+  add_library(openarm_srf_device STATIC
+    src/openarm_can_device.cpp
+    ${openarm_can_SOURCE_DIR}/src/openarm/damiao_motor/dm_motor.cpp
+    ${openarm_can_SOURCE_DIR}/src/openarm/damiao_motor/dm_motor_control.cpp)
+  add_library(openarm_srf::device ALIAS openarm_srf_device)
+  target_include_directories(openarm_srf_device SYSTEM PRIVATE ${openarm_can_SOURCE_DIR}/include)
+  target_link_libraries(openarm_srf_device PUBLIC openarm_srf)
+endif()
+
 if(OPENARM_SRF_BUILD_TESTS)
   get_target_property(SRF_ENGINE_SOURCE_DIR srf_engine SOURCE_DIR)  # the engine's test framework (srf-engine/tests)
   enable_testing()
-  add_executable(openarm_srf_tests tests/test_openarm_device.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
+  add_executable(openarm_srf_tests tests/test_openarm_device.cpp tests/test_trajectory_check.cpp ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
   target_include_directories(openarm_srf_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
   target_link_libraries(openarm_srf_tests PRIVATE openarm_srf::openarm_srf)
   target_compile_options(openarm_srf_tests PRIVATE -Wall -Wextra -Wpedantic)
+  if(TARGET openarm_srf_device)
+    target_sources(openarm_srf_tests PRIVATE tests/test_openarm_can_device.cpp)
+    target_link_libraries(openarm_srf_tests PRIVATE openarm_srf::device)
+  endif()
   add_test(NAME openarm_srf_tests COMMAND openarm_srf_tests)
 endif()
 

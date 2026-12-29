@@ -38,7 +38,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The tests are `openarm_srf_tests`: the E-STOP, the limits, the speed limit and the names of the joints. They need no arm.
+The tests are `openarm_srf_tests`: the E-STOP, the limits, the speed limit, the guard and the names of the joints (`test_openarm_device`), the check of a trajectory (`test_trajectory_check`), and on Linux the real device against made-up motors on a socket pair (`test_openarm_can_device`). They need no arm and no CAN interface.
 
 Tests use srf-engine's small test framework (`tests/test_framework.hpp` in srf-engine): write a test with
 `SRF_TEST(name) { ... }` and check with `CHECK(...)`, `CHECK_EQ(...)`, `CHECK_NEAR(...)` and friends. Tests are

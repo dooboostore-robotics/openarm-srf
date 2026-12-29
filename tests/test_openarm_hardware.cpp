@@ -10,7 +10,7 @@
 #include <map>
 #include <thread>
 
-#include "openarm_srf/openarm_can_device.hpp"
+#include "openarm_srf/openarm_hardware.hpp"
 #include "test_framework.hpp"
 
 namespace {
@@ -117,7 +117,7 @@ struct Rig {
     for (int i = 0; i < std::lround(seconds * 100); ++i) device.write(target, time += 0.01), std::this_thread::sleep_for(10ms);
   }
   Arm right, left;
-  OpenArmCanDevice device;
+  OpenArmHardware device;
   double time = 0.0;
 };
 

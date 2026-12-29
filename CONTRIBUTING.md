@@ -46,7 +46,7 @@ registered with CTest, so `ctest --test-dir build` runs them all.
 
 ## Working with hardware
 
-The unit tests run without hardware. The arms are strong enough to hurt somebody: whatever changes what reaches a motor (`OpenArmDevice`) needs a test,
+The unit tests run without hardware. The arms are strong enough to hurt somebody: whatever changes what reaches a motor (`OpenArmBaseHardware`) needs a test,
 and a run in the simulator ([srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm)) before anything else. Say in the PR what you ran.
 
 ## Coding style

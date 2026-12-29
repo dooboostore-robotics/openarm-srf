@@ -5,7 +5,7 @@
 #include <limits>
 
 #include "openarm_srf/openarm_control.hpp"
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 
 namespace {
 
@@ -13,8 +13,8 @@ using namespace openarm_srf;
 using srf_engine::hardware::EStop;
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
-struct Arm final : OpenArmDevice {  // one joint and a gripper that go at once where they are told
-  Arm() : OpenArmDevice({{"joint", -1.0, 2.0, 1.0, false}, {"finger", 0.0, 0.044, 0.1, true}}) {}
+struct Arm final : OpenArmBaseHardware {  // one joint and a gripper that go at once where they are told
+  Arm() : OpenArmBaseHardware({{"joint", -1.0, 2.0, 1.0, false}, {"finger", 0.0, 0.044, 0.1, true}}) {}
   void start() override {}
   void stop() override {}
   void connect() override { linked = true; }

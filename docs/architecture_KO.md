@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-  J["제어기<br/>(srf-control)"] -- "position" --> C["OpenArmControl"] --> W["OpenArmDevice::write<br/>E-STOP → 한계 → 빠르기 → guard"]
-  W -- "send()" --> S["SimulatedOpenArm"]
-  W -- "send()" --> R["OpenArmCanDevice<br/>(진짜 팔)"]
+  J["제어기<br/>(srf-control)"] -- "position" --> C["OpenArmControl"] --> W["OpenArmBaseHardware::write<br/>E-STOP → 한계 → 빠르기 → guard"]
+  W -- "send()" --> S["SimulatedOpenArmHardware"]
+  W -- "send()" --> R["OpenArmHardware<br/>(진짜 팔)"]
   E["E-STOP 노드"] -- "e_stop(level)" --> W
   S -- "state()" --> C
   R -- "state()" --> C
@@ -35,11 +35,11 @@ flowchart LR
 
 ## 궤적
 
-장치는 너무 빠른 관절을 관절마다 따로 늦춘다. 그러면 손이 계획한 길을 벗어난다. 그래서 `check_trajectory` 가 목표를 먼저 통째로 보고, 가면 안 될 때 까닭을 준다: 관절이 맞지 않는다, 숫자가 아닌 값이 있다, 한계를 벗어난다, `max_speed` 보다 빠르다, 0 초의 점이 팔이 있는 자리가 아니다, 마지막 점이 서 있지 않다. 장치가 부르지는 않는다: 앱이 자기 `srf_control::JointTrajectoryController` 의 `refusal()` 에서 부르고, `held()` 에서는 `OpenArmDevice::held()` 를 준다: 팔이 제 무게로 처진 자리가 아니라 모터에 시킨 자리다. 충돌은 보지 않는다.
+장치는 너무 빠른 관절을 관절마다 따로 늦춘다. 그러면 손이 계획한 길을 벗어난다. 그래서 `check_trajectory` 가 목표를 먼저 통째로 보고, 가면 안 될 때 까닭을 준다: 관절이 맞지 않는다, 숫자가 아닌 값이 있다, 한계를 벗어난다, `max_speed` 보다 빠르다, 0 초의 점이 팔이 있는 자리가 아니다, 마지막 점이 서 있지 않다. 장치가 부르지는 않는다: 앱이 자기 `srf_control::JointTrajectoryController` 의 `refusal()` 에서 부르고, `held()` 에서는 `OpenArmBaseHardware::held()` 를 준다: 팔이 제 무게로 처진 자리가 아니라 모터에 시킨 자리다. 충돌은 보지 않는다.
 
 ## 진짜 팔
 
-`OpenArmCanDevice` 는 팔마다 CAN 인터페이스 하나, 모터 1 – 7 과 그리퍼 8, 스레드 하나를 쓴다. **진짜 팔에서 돌린 적은 없다.** 시험은 소켓 한 쌍 위의 지어낸 모터로 돌린다.
+`OpenArmHardware` 는 팔마다 CAN 인터페이스 하나, 모터 1 – 7 과 그리퍼 8, 스레드 하나를 쓴다. **진짜 팔에서 돌린 적은 없다.** 시험은 소켓 한 쌍 위의 지어낸 모터로 돌린다.
 
 - **읽기**: 모터는 말을 걸어야 답하므로 5 ms 마다 묻는다. 조용한 모터에는 100 ms 마다 묻는다. 50 ms 동안 답이 없거나, 고장을 알리는 동안이거나, 다른 프로그램이 같은 인터페이스의 모터에 명령한 뒤 1 초 동안은 조용한 것 (NaN) 으로 본다. 고장을 여기서 지우지는 않는다.
 - **켜기**: 제어 방식, 모터가 있는 자리를 목표로, 켜기, 같은 목표 한 번 더. 그래서 예전 목표로 시작할 수 없다. 저절로 꺼졌던 모터가 다시 답할 때도 이렇게 켠다.
@@ -60,7 +60,7 @@ flowchart LR
 
 ## 새 장치
 
-`OpenArmDevice` 를 잇고 `state()` · `send()` · `send_torque()` 와 연결 함수를 채운다. 위의 규칙은 그대로 따라온다.
+`OpenArmBaseHardware` 를 잇고 `state()` · `send()` · `send_torque()` 와 연결 함수를 채운다. 위의 규칙은 그대로 따라온다.
 
 - 셋 다 버스를 기다리면 안 된다: E-STOP 이 여기를 지난다.
 - `state()` 는 모터가 조용해진 때부터 자리를 새로 알릴 때까지 NaN 을 준다.

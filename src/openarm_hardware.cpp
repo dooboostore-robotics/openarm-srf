@@ -1,4 +1,4 @@
-#include "openarm_srf/openarm_can_device.hpp"
+#include "openarm_srf/openarm_hardware.hpp"
 
 #include <linux/can.h>
 #include <linux/can/error.h>
@@ -38,7 +38,7 @@ constexpr std::array<dm::MotorType, 8> kTypes{dm::MotorType::DM8009, dm::MotorTy
                                               dm::MotorType::DM4310, dm::MotorType::DM4310, dm::MotorType::DM4310, dm::MotorType::DM4310};
 }  // namespace
 
-struct OpenArmCanDevice::Axis {
+struct OpenArmHardware::Axis {
   std::size_t joint;
   dm::Motor motor;
   double kp, kd, ratio;       // ratio: rad of the motor for each rad (m) of the joint
@@ -50,7 +50,7 @@ struct OpenArmCanDevice::Axis {
   std::optional<double> start{};  // rad of the motor: it was switched on, but the queue had no room for the target behind it
 };
 
-struct OpenArmCanDevice::Bus {
+struct OpenArmHardware::Bus {
   std::string name;
   int socket = -1;
   std::vector<Axis> axes{};
@@ -98,8 +98,8 @@ int open_can(const std::string& interface, bool fd) {
   return socket;
 }
 
-OpenArmCanDevice::OpenArmCanDevice(std::vector<Joint> joints, CanOptions options, std::function<int(const std::string&, bool)> open)
-    : OpenArmDevice(std::move(joints)), options_(std::move(options)), open_(std::move(open)) {
+OpenArmHardware::OpenArmHardware(std::vector<Joint> joints, CanOptions options, std::function<int(const std::string&, bool)> open)
+    : OpenArmBaseHardware(std::move(joints)), options_(std::move(options)), open_(std::move(open)) {
   for (std::size_t i = 0; i < this->joints().size(); ++i) {
     const auto& joint = this->joints()[i];
     const auto& interface = joint.name.starts_with("openarm_left_") ? options_.left : options_.right;
@@ -114,26 +114,26 @@ OpenArmCanDevice::OpenArmCanDevice(std::vector<Joint> joints, CanOptions options
   }
 }
 
-OpenArmCanDevice::~OpenArmCanDevice() { stop(); }
+OpenArmHardware::~OpenArmHardware() { stop(); }
 
-void OpenArmCanDevice::start() {
+void OpenArmHardware::start() {
   connect();
   if (!thread_.joinable()) thread_ = std::jthread([this](const std::stop_token& stop) { run(stop); });
 }
 
-void OpenArmCanDevice::stop() {
+void OpenArmHardware::stop() {
   disconnect();
   thread_ = {};  // stops and joins
   close_sockets();
 }
 
-void OpenArmCanDevice::connect() {
+void OpenArmHardware::connect() {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   wanted_ = true, leaving_ = false;
   for (auto& bus : buses_) bus->tried = {};
 }
 
-void OpenArmCanDevice::disconnect() {
+void OpenArmHardware::disconnect() {
   const auto on = [this] {  // is a motor still on?
     const auto now = Clock::now();
     return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return Bus::answers(axis, now) && axis.code == kEnabled; }); });
@@ -163,7 +163,7 @@ void OpenArmCanDevice::disconnect() {
 }
 
 // Not under the lock: the kernel may take its time for this while an adapter is plugged in or out, and an E-STOP would wait for it
-void OpenArmCanDevice::close_sockets() {
+void OpenArmHardware::close_sockets() {
   std::vector<int> sockets;
   {
     std::lock_guard<std::mutex> lock(bus_mutex_);
@@ -172,13 +172,13 @@ void OpenArmCanDevice::close_sockets() {
   for (const int socket : sockets) ::close(socket);
 }
 
-void OpenArmCanDevice::close(Bus& bus, std::string why) {
+void OpenArmHardware::close(Bus& bus, std::string why) {
   if (bus.socket >= 0) closing_.push_back(bus.socket);
   bus.socket = -1, bus.trouble = std::move(why), bus.off = false;
   for (auto& axis : bus.axes) axis.heard = {}, axis.code = 0, axis.start.reset();
 }
 
-void OpenArmCanDevice::receive(Bus& bus) {
+void OpenArmHardware::receive(Bus& bus) {
   for (int i = 0; i < 64; ++i) {
     canfd_frame frame{};
     const auto size = ::read(bus.socket, &frame, sizeof frame);
@@ -203,7 +203,7 @@ void OpenArmCanDevice::receive(Bus& bus) {
   }
 }
 
-void OpenArmCanDevice::run(const std::stop_token& stop) {
+void OpenArmHardware::run(const std::stop_token& stop) {
   while (!stop.stop_requested()) {
     std::vector<pollfd> sockets;
     {
@@ -250,13 +250,13 @@ void OpenArmCanDevice::run(const std::stop_token& stop) {
   }
 }
 
-bool OpenArmCanDevice::is_connected() const {
+bool OpenArmHardware::is_connected() const {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   const auto now = Clock::now();
   return std::any_of(buses_.begin(), buses_.end(), [&](const auto& bus) { return std::any_of(bus->axes.begin(), bus->axes.end(), [&](const Axis& axis) { return Bus::answers(axis, now); }); });
 }
 
-std::vector<JointState> OpenArmCanDevice::state() const {
+std::vector<JointState> OpenArmHardware::state() const {
   std::vector<JointState> out(joints().size());
   std::lock_guard<std::mutex> lock(bus_mutex_);
   const auto now = Clock::now();
@@ -266,8 +266,8 @@ std::vector<JointState> OpenArmCanDevice::state() const {
   return out;
 }
 
-std::string OpenArmCanDevice::trouble() const {
-  std::string out = OpenArmDevice::trouble();
+std::string OpenArmHardware::trouble() const {
+  std::string out = OpenArmBaseHardware::trouble();
   const auto add = [&out](const std::string& text) { out += (out.empty() ? "" : "; ") + text; };
   std::lock_guard<std::mutex> lock(bus_mutex_);
   const auto now = Clock::now();
@@ -290,7 +290,7 @@ std::string OpenArmCanDevice::trouble() const {
   return out;
 }
 
-void OpenArmCanDevice::send(const std::vector<double>& target) {
+void OpenArmHardware::send(const std::vector<double>& target) {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   if (!options_.torque || let_go_ || leaving_) return;
   const auto now = Clock::now();
@@ -315,7 +315,7 @@ void OpenArmCanDevice::send(const std::vector<double>& target) {
   }
 }
 
-void OpenArmCanDevice::send_torque(bool enabled) {
+void OpenArmHardware::send_torque(bool enabled) {
   std::lock_guard<std::mutex> lock(bus_mutex_);
   let_go_ = !enabled;  // on: with the next target, which is the place where each is
   if (enabled) return;

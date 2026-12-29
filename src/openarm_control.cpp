@@ -9,7 +9,7 @@ namespace {
 constexpr double kSilent = 0.1;  // s: a motor that is silent for longer is lost
 }  // namespace
 
-OpenArmControl::OpenArmControl(OpenArmDevice& device) : device_(device) {
+OpenArmControl::OpenArmControl(OpenArmBaseHardware& device) : device_(device) {
   for (const auto& joint : device.joints()) {
     for (const char* value : {"/position", "/velocity", "/effort"}) states_.push_back(std::make_shared<srf_control::StateInterface>(joint.name + value));
     commands_.push_back(std::make_shared<srf_control::CommandInterface>(joint.name + "/position", std::numeric_limits<double>::quiet_NaN()));

@@ -14,15 +14,15 @@ English · [한국어](README_KO.md)
 |---|---|---|
 | Node | `openarm_srf::OpenArmNode` | **The one thing to create.** Starts the device, registers it with [srf-control](https://github.com/dooboostore-robotics/srf-control), publishes `diagnostics` |
 | Control | `openarm_srf::OpenArmControl` | State `position`, `velocity`, `effort` and command `position` of each joint |
-| Device | `openarm_srf::OpenArmDevice` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
-| Real arms | `openarm_srf::OpenArmCanDevice` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::device` |
+| Device | `openarm_srf::OpenArmBaseHardware` | What every target passes before it reaches a motor: E-STOP, limits, speed, and a check of your own (`set_guard`) |
+| Real arms | `openarm_srf::OpenArmHardware` | The same device on CAN, one interface for each arm. Linux only, target `openarm_srf::hardware` |
 | Check | `openarm_srf::check_trajectory` | Looks at a whole trajectory before it goes: joints, numbers, limits, start, speed. Not collisions |
-| Simulator | `openarm_srf::simulator::SimulatedOpenArm` | The same device, plugged into a robot of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) |
+| Simulator | `openarm_srf::simulator::SimulatedOpenArmHardware` | The same device, plugged into a robot of [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) |
 
 The code does not ask for the version of the OpenArm. Joint names, limits and the kind of finger come from the URDF (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 and v2.0 are two robot descriptions. v1.0 is the one that was run.
 
 ```cpp
-openarm_srf::simulator::SimulatedOpenArm device(openarm_srf::openarm_joints(urdf));
+openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf));
 simulator.add_plugin(device, simulator.add_robot(body, app));
 
 srf_control::ControlManager controls(app.context());
@@ -35,7 +35,7 @@ An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboos
 ## The real arms
 
 ```cpp
-openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // the rest as above
+openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // the rest as above
 ```
 
 `CanOptions`: the two interfaces, `fd` (CAN FD, on), `torque` (`false`: no motor is switched on or told a target), and the gains, by default the ones of the maker's driver. The interfaces have to be up. When one is down, `trouble()` and `diagnostics` give the command.
@@ -59,7 +59,7 @@ After the reset only a new target moves them. The device presses level 1 itself 
 
 CMake 3.25, a C++20 compiler, git, zlib, zstd, libsodium. srf-engine and srf-control are taken from the folder next to this one, or from GitHub when they are not there.
 
-On Linux the first configure also fetches [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 of the maker (Apache-2.0). Two of its source files, which pack the motor messages, are compiled into `openarm_srf::device`; nothing of it is copied into this repository. Without the real arms: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. With a checkout of your own: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>`.
+On Linux the first configure also fetches [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 of the maker (Apache-2.0). Two of its source files, which pack the motor messages, are compiled into `openarm_srf::hardware`; nothing of it is copied into this repository. Without the real arms: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. With a checkout of your own: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<dir>`.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4

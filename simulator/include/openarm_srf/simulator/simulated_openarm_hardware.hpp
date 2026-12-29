@@ -1,19 +1,19 @@
 #pragma once
-// The simulated arms: the same OpenArmDevice as the real ones, on the ArmMount of a robot in srf-simulator (physics: the arms fall when the torque goes).
+// The simulated arms: the same OpenArmBaseHardware as the real ones, on the ArmMount of a robot in srf-simulator (physics: the arms fall when the torque goes).
 #include <atomic>
 #include <string>
 #include <vector>
 
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 #include "srf_simulator/mounts/arm_mount.hpp"
 #include "srf_simulator/sim_plugin.hpp"
 
 namespace openarm_srf::simulator {
 
-class SimulatedOpenArm final : public OpenArmDevice, public srf_simulator::SimPlugin {
+class SimulatedOpenArmHardware final : public OpenArmBaseHardware, public srf_simulator::SimPlugin {
  public:
-  explicit SimulatedOpenArm(std::vector<Joint> joints);
-  ~SimulatedOpenArm() override { shutdown(); }
+  explicit SimulatedOpenArmHardware(std::vector<Joint> joints);
+  ~SimulatedOpenArmHardware() override { shutdown(); }
 
   // srf_simulator::SimPlugin: the robot needs an ArmMount with all the joints. std::runtime_error otherwise
   void initialize(srf_simulator::SimHost& host, srf_simulator::RobotSlot& robot) override;

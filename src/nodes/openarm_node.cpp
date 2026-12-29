@@ -12,7 +12,7 @@ namespace openarm_srf {
 
 using srf_engine::msgs::DiagnosticStatus;
 
-OpenArmNode::OpenArmNode(srf_engine::Context& context, srf_control::ControlManager& controls, OpenArmDevice& device, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
+OpenArmNode::OpenArmNode(srf_engine::Context& context, srf_control::ControlManager& controls, OpenArmBaseHardware& device, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
     : Node(context, std::move(name), std::move(parameters)), controls_(controls), device_(device), control_(device) {
   const auto positive = [](double value) { return value > 0.0; };
   const double period = declare_parameter<double>("control_period", 0.01, srf_engine::msgs::rcl_interfaces::ParameterDescriptor{.read_only = true}, positive);

@@ -1,4 +1,4 @@
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,9 +40,9 @@ std::vector<Joint> openarm_joints(const std::string& urdf, double max_speed, dou
 }
 
 // The measured pose would let the arm sag once more. An arm that something holds back pushes no harder than this
-double OpenArmDevice::held(const Motion& motion, double at) { return std::isfinite(motion.sent) ? at + std::clamp(motion.sent - at, -kSag, kSag) : at; }
+double OpenArmBaseHardware::held(const Motion& motion, double at) { return std::isfinite(motion.sent) ? at + std::clamp(motion.sent - at, -kSag, kSag) : at; }
 
-std::vector<double> OpenArmDevice::held() const {
+std::vector<double> OpenArmBaseHardware::held() const {
   const auto now = state();
   std::lock_guard<std::mutex> lock(mutex_);
   std::vector<double> out(motion_.size(), kNaN);
@@ -50,7 +50,7 @@ std::vector<double> OpenArmDevice::held() const {
   return out;
 }
 
-void OpenArmDevice::stay(const std::vector<JointState>& now) {
+void OpenArmBaseHardware::stay(const std::vector<JointState>& now) {
   for (std::size_t i = 0; i < motion_.size(); ++i) {
     auto& m = motion_[i];
     m.waits = true;
@@ -60,7 +60,7 @@ void OpenArmDevice::stay(const std::vector<JointState>& now) {
   }
 }
 
-void OpenArmDevice::write(const std::vector<double>& target, double time) {
+void OpenArmBaseHardware::write(const std::vector<double>& target, double time) {
   const auto now = state();
   std::lock_guard<std::mutex> lock(mutex_);
   const double step = last_write_ < 0.0 ? 0.0 : std::clamp(time - last_write_, 0.0, kLongestStep);
@@ -134,7 +134,7 @@ void OpenArmDevice::write(const std::vector<double>& target, double time) {
   send(out);
 }
 
-void OpenArmDevice::e_stop(EStop level) {
+void OpenArmBaseHardware::e_stop(EStop level) {
   const auto now = state();
   std::lock_guard<std::mutex> lock(mutex_);
   if (e_stop_ == level || e_stop_ == EStop::ReleaseTorque) return;  // holding does not give the torque back
@@ -144,7 +144,7 @@ void OpenArmDevice::e_stop(EStop level) {
   stay(now);
 }
 
-void OpenArmDevice::e_stop_reset() {
+void OpenArmBaseHardware::e_stop_reset() {
   const auto now = state();
   std::lock_guard<std::mutex> lock(mutex_);
   if (!e_stop_) return;
@@ -158,17 +158,17 @@ void OpenArmDevice::e_stop_reset() {
   stopped_by_.clear(), fresh_ = true;
 }
 
-std::string OpenArmDevice::trouble() const {
+std::string OpenArmBaseHardware::trouble() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return misplaced_.empty() ? "" : "far outside the limits, so no torque: " + misplaced_ + ". Is its zero right, are the two arms swapped?";
 }
 
-std::string OpenArmDevice::stopped_by() const {
+std::string OpenArmBaseHardware::stopped_by() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return stopped_by_;
 }
 
-std::optional<EStop> OpenArmDevice::e_stop_level() const {
+std::optional<EStop> OpenArmBaseHardware::e_stop_level() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return e_stop_;
 }

@@ -4,9 +4,9 @@ English · [한국어](architecture_KO.md)
 
 ```mermaid
 flowchart LR
-  J["controllers<br/>(srf-control)"] -- "position" --> C["OpenArmControl"] --> W["OpenArmDevice::write<br/>E-STOP → limits → speed → guard"]
-  W -- "send()" --> S["SimulatedOpenArm"]
-  W -- "send()" --> R["OpenArmCanDevice<br/>(real arms)"]
+  J["controllers<br/>(srf-control)"] -- "position" --> C["OpenArmControl"] --> W["OpenArmBaseHardware::write<br/>E-STOP → limits → speed → guard"]
+  W -- "send()" --> S["SimulatedOpenArmHardware"]
+  W -- "send()" --> R["OpenArmHardware<br/>(real arms)"]
   E["E-STOP node"] -- "e_stop(level)" --> W
   S -- "state()" --> C
   R -- "state()" --> C
@@ -35,11 +35,11 @@ A joint "comes in" at the start, when the connection is back, when it moved whil
 
 ## A trajectory
 
-The device slows a joint that is too fast, each on its own, and then the hand leaves the planned way. So `check_trajectory` looks at the whole goal first and gives the reason when it must not go: a wrong set of joints, a value that is not a number, beyond the limits, faster than `max_speed`, a first point at 0 s that is not where the arm is, a last point that does not stand still. The device does not call it: the app calls it in `refusal()` of its `srf_control::JointTrajectoryController`, and gives `OpenArmDevice::held()` in `held()`: what the motors are told, not where the weight pulled the arm. It does not look for collisions.
+The device slows a joint that is too fast, each on its own, and then the hand leaves the planned way. So `check_trajectory` looks at the whole goal first and gives the reason when it must not go: a wrong set of joints, a value that is not a number, beyond the limits, faster than `max_speed`, a first point at 0 s that is not where the arm is, a last point that does not stand still. The device does not call it: the app calls it in `refusal()` of its `srf_control::JointTrajectoryController`, and gives `OpenArmBaseHardware::held()` in `held()`: what the motors are told, not where the weight pulled the arm. It does not look for collisions.
 
 ## The real arms
 
-`OpenArmCanDevice` has one CAN interface for each arm, motors 1 – 7 and 8 for the gripper, and one thread. **It has not been run on a real arm.** The tests run it against made-up motors on a socket pair.
+`OpenArmHardware` has one CAN interface for each arm, motors 1 – 7 and 8 for the gripper, and one thread. **It has not been run on a real arm.** The tests run it against made-up motors on a socket pair.
 
 - **Reading**: a motor speaks only when it is spoken to, so each is asked every 5 ms, a silent one every 100 ms. It is silent (NaN) after 50 ms without an answer, while it reports a fault, and for 1 s after another program commanded a motor on the same interface. A fault is not cleared here.
 - **Switching on**: the control mode, the place where the motor is as its target, on, the same target again. So it cannot start with a target from earlier. This also happens when a motor went off by itself and answers again.
@@ -60,7 +60,7 @@ After the reset a joint waits for a target that **changes after it had stayed th
 
 ## A new device
 
-Derive from `OpenArmDevice` and write `state()`, `send()`, `send_torque()` and the connection. The rules above come with it.
+Derive from `OpenArmBaseHardware` and write `state()`, `send()`, `send_torque()` and the connection. The rules above come with it.
 
 - None of the three may wait for the bus: the E-STOP goes through them.
 - `state()` gives NaN for a motor from the moment it is silent until it has told its place anew.

@@ -1,5 +1,5 @@
 #pragma once
-// The real arms: Damiao motors on SocketCAN, one interface for each arm (Linux only, target openarm_srf::device).
+// The real arms: Damiao motors on SocketCAN, one interface for each arm (Linux only, target openarm_srf::hardware).
 #include <array>
 #include <functional>
 #include <memory>
@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#include "openarm_srf/openarm_device.hpp"
+#include "openarm_srf/openarm_base_hardware.hpp"
 
 namespace openarm_srf {
 
@@ -27,10 +27,10 @@ struct CanOptions {
 // The motors are switched on by the first target, at the pose they have: nothing moves by itself, not even to zero.
 // disconnect() and stop() let the torque go: THE ARMS FALL, as with the maker's driver. A process that is killed leaves the motors holding their last target.
 // A motor is silent (NaN) when it does not answer for 50 ms, reports a fault, or when another program commands the motors of its interface
-class OpenArmCanDevice final : public OpenArmDevice {
+class OpenArmHardware final : public OpenArmBaseHardware {
  public:
-  explicit OpenArmCanDevice(std::vector<Joint> joints, CanOptions options = {}, std::function<int(const std::string&, bool)> open = open_can);
-  ~OpenArmCanDevice() override;
+  explicit OpenArmHardware(std::vector<Joint> joints, CanOptions options = {}, std::function<int(const std::string&, bool)> open = open_can);
+  ~OpenArmHardware() override;
 
   void start() override;
   void stop() override;

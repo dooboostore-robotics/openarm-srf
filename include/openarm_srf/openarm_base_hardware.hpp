@@ -32,9 +32,9 @@ struct JointState {
 
 // The arms of one robot: the real ones and the simulated ones are both this. One device for both arms, because one E-STOP stops both.
 // Every target passes here before it reaches a motor (send()), in this order: the E-STOP, the limits, the speed.
-class OpenArmDevice : public srf_engine::hardware::Hardware {
+class OpenArmBaseHardware : public srf_engine::hardware::Hardware {
  public:
-  explicit OpenArmDevice(std::vector<Joint> joints) : joints_(std::move(joints)), motion_(joints_.size()) {}
+  explicit OpenArmBaseHardware(std::vector<Joint> joints) : joints_(std::move(joints)), motion_(joints_.size()) {}
 
   [[nodiscard]] const std::vector<Joint>& joints() const { return joints_; }
   [[nodiscard]] virtual std::vector<JointState> state() const = 0;  // in the order of joints()

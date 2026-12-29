@@ -14,15 +14,15 @@
 |---|---|---|
 | 노드 | `openarm_srf::OpenArmNode` | **이것 하나만 만들면 된다.** 장치를 켜고 [srf-control](https://github.com/dooboostore-robotics/srf-control) 에 올리고 `diagnostics` 를 낸다 |
 | 제어 | `openarm_srf::OpenArmControl` | 관절마다 상태 `position` · `velocity` · `effort`, 명령 `position` |
-| 장치 | `openarm_srf::OpenArmDevice` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
-| 진짜 팔 | `openarm_srf::OpenArmCanDevice` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::device` |
+| 장치 | `openarm_srf::OpenArmBaseHardware` | 목표가 모터로 가기 전에 지나는 곳: E-STOP → 한계 → 빠르기 → 앱이 넣은 검사 (`set_guard`) |
+| 진짜 팔 | `openarm_srf::OpenArmHardware` | 같은 장치, CAN 으로. 팔마다 인터페이스 하나. 리눅스만, 타깃 `openarm_srf::hardware` |
 | 검사 | `openarm_srf::check_trajectory` | 궤적을 보내기 전에 통째로 본다: 관절 · 숫자 · 한계 · 시작 · 빠르기. 충돌은 안 본다 |
-| 시뮬레이터 | `openarm_srf::simulator::SimulatedOpenArm` | 같은 장치, [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 로봇에 꽂는다 |
+| 시뮬레이터 | `openarm_srf::simulator::SimulatedOpenArmHardware` | 같은 장치, [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 의 로봇에 꽂는다 |
 
 OpenArm 의 버전은 코드에서 가르지 않는다. 관절 이름 · 한계 · 손가락의 종류는 URDF 에서 읽는다 (`openarm_joints(urdf)`): `openarm_[right_|left_]joint1` … `joint7`, `finger_joint1`. v1.0 과 v2.0 은 서로 다른 로봇 설명이다. 돌려 본 것은 v1.0 이다.
 
 ```cpp
-openarm_srf::simulator::SimulatedOpenArm device(openarm_srf::openarm_joints(urdf));
+openarm_srf::simulator::SimulatedOpenArmHardware device(openarm_srf::openarm_joints(urdf));
 simulator.add_plugin(device, simulator.add_robot(body, app));
 
 srf_control::ControlManager controls(app.context());
@@ -35,7 +35,7 @@ controls.start();
 ## 진짜 팔
 
 ```cpp
-openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // 나머지는 위와 같다
+openarm_srf::OpenArmHardware device(openarm_srf::openarm_joints(urdf), {.right = "can0", .left = "can1"});  // 나머지는 위와 같다
 ```
 
 `CanOptions`: 인터페이스 둘, `fd` (CAN FD, 켜짐), `torque` (`false`: 모터를 켜지 않고 목표도 보내지 않는다), 그리고 모터의 세기 (기본은 제조사 드라이버의 값). 인터페이스가 올라와 있어야 한다. 내려가 있으면 `trouble()` 과 `diagnostics` 가 올리는 명령을 알려 준다.
@@ -59,7 +59,7 @@ openarm_srf::OpenArmCanDevice device(openarm_srf::openarm_joints(urdf), {.right 
 
 CMake 3.25, C++20 컴파일러, git, zlib, zstd, libsodium. srf-engine 과 srf-control 은 옆 폴더에 있으면 그것을, 없으면 GitHub 에서 받는다.
 
-리눅스에서는 첫 configure 때 제조사의 [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 (Apache-2.0) 도 받는다. 모터 메시지를 싸는 소스 파일 둘이 `openarm_srf::device` 에 함께 컴파일된다. 이 저장소에 복사해 둔 것은 없다. 진짜 팔 없이: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. 받아 둔 것이 있으면: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<폴더>`.
+리눅스에서는 첫 configure 때 제조사의 [openarm_can](https://github.com/enactic/openarm_can) 1.4.1 (Apache-2.0) 도 받는다. 모터 메시지를 싸는 소스 파일 둘이 `openarm_srf::hardware` 에 함께 컴파일된다. 이 저장소에 복사해 둔 것은 없다. 진짜 팔 없이: `-DOPENARM_SRF_BUILD_DEVICE=OFF`. 받아 둔 것이 있으면: `-DFETCHCONTENT_SOURCE_DIR_OPENARM_CAN=<폴더>`.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4

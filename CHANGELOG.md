@@ -9,14 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `OpenArmDevice`: both arms and grippers as one `srf_engine::hardware::Hardware` with the two E-STOP levels, limits from the URDF and a speed limit.
+- `OpenArmBaseHardware`: both arms and grippers as one `srf_engine::hardware::Hardware` with the two E-STOP levels, limits from the URDF and a speed limit.
 - `OpenArmControl` and `OpenArmNode`: the arms in srf-control, with `diagnostics`.
-- `simulator/`: `SimulatedOpenArm`, the same device in the physics of srf-simulator.
-- `OpenArmCanDevice` (target `openarm_srf::device`, Linux, CMake option `OPENARM_SRF_BUILD_DEVICE`): the real arms over CAN. Not run on real arms yet, only against made-up motors in the tests. The packing of the motor messages is compiled from the maker's openarm_can 1.4.1 (Apache-2.0), fetched at configure time.
+- `simulator/`: `SimulatedOpenArmHardware`, the same device in the physics of srf-simulator.
+- `OpenArmHardware` (target `openarm_srf::hardware`, Linux, CMake option `OPENARM_SRF_BUILD_HARDWARE`): the real arms over CAN. Not run on real arms yet, only against made-up motors in the tests. The packing of the motor messages is compiled from the maker's openarm_can 1.4.1 (Apache-2.0), fetched at configure time.
 - `check_trajectory`: looks at a trajectory before it goes, for `refusal()` of `srf_control::JointTrajectoryController`. Not collisions.
-- `OpenArmDevice::held`: what the motors are told, for a controller that must hold the arms where they are.
-- `OpenArmDevice::set_guard` and `stopped_by`: a check of the app in every cycle. When it gives a reason, the device presses its own E-STOP with `HoldTorque`.
-- `OpenArmDevice::trouble`: what is wrong with the link, a motor or a joint, also in `diagnostics`.
+- `OpenArmBaseHardware::held`: what the motors are told, for a controller that must hold the arms where they are.
+- `OpenArmBaseHardware::set_guard` and `stopped_by`: a check of the app in every cycle. When it gives a reason, the device presses its own E-STOP with `HoldTorque`.
+- `OpenArmBaseHardware::trouble`: what is wrong with the link, a motor or a joint, also in `diagnostics`.
 
 ### Changed
 

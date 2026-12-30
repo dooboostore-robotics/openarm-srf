@@ -6,7 +6,7 @@
 
 ![오른손을 끌어 놓은 자리까지의 길을 미리 보는 화면](docs/images/openarm.png)
 
-*tests/openarm 의 웹 화면. 팔은 srf-simulator 의 물리 속에 있다.*
+*examples/openarm 의 웹 화면. 팔은 srf-simulator 의 물리 속에 있다.*
 
 ## 들어 있는 것
 
@@ -30,7 +30,7 @@ openarm_srf::OpenArmNode arms(app.context(), device);
 app.context().devices().start();
 ```
 
-제어기까지 갖춘 앱: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
+제어기까지 갖춘 앱: [srf-examples/examples/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/openarm).
 
 ## 상태
 
@@ -95,13 +95,13 @@ ctest --test-dir build --output-on-failure   # 팔은 없어도 된다
 
 - `viz/core/` 는 셋이 같이 쓴다: `ArmTeleop` (팔 명령), `ArmMover` (막대 · 기본자세 · 멈추기의 규칙), `ArmsModel` (보여 줄 값). 웹 화면은 열린 것마다 `viz/web/arm_page` 하나를 두고 움직이는 동안 0.1 초마다 부른다. 웹 칸은 `viz/web/front/` → `artifacts/viz/web/openarm_srf.js`.
 - 화면의 App 은 `executor_threads` > 0 이고 `ArmTeleop::remappings(arms)` 를 가져야 한다.
-- 팔을 스스로 움직이는 앱의 노드는 `also_stop` 으로 준다: **멈추기** 가 그것도 끈다. tests/openarm 이 폰을 그렇게 한다.
+- 팔을 스스로 움직이는 앱의 노드는 `also_stop` 으로 준다: **멈추기** 가 그것도 끈다. examples/openarm 이 폰을 그렇게 한다.
 
 ## 아직 없는 것
 
 - 진짜 팔에서 돌려 본 것.
 - OpenArm 의 메시와 URDF: [openarm_description](https://github.com/enactic/openarm_description) 에서 읽는다.
 - 중력 보상. 팔이 무게로 목표보다 몇 도 아래에 선다.
-- 저절로 하는 충돌 확인. 앱이 `ArmCheck::guard` 를 `set_guard` 로 넣는다. tests/openarm 이 그렇게 한다.
+- 저절로 하는 충돌 확인. 앱이 `ArmCheck::guard` 를 `set_guard` 로 넣는다. examples/openarm 이 그렇게 한다.
 
 MIT 라이선스. OpenArm 은 Enactic, Inc. 의 것이고 이 저장소는 그 회사와 관계없다.

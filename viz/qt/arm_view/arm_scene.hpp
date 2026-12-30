@@ -1,5 +1,5 @@
 #pragma once
-// 두 팔이 있는 3D 장면: 보는 로봇의 팔들과 지금 관절값, 이 화면이 보낸 길. 탭 OpenArm (ArmView) 과 앱의 다른 탭 (tests/openarm 의 폰으로 팔 움직이기) 이 같이 쓴다
+// 두 팔이 있는 3D 장면: 보는 로봇의 팔들과 지금 관절값, 이 화면이 보낸 길. 탭 OpenArm (ArmView) 과 앱의 다른 탭 (examples/openarm 의 폰으로 팔 움직이기) 이 같이 쓴다
 #include <string>
 #include <vector>
 

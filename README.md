@@ -6,7 +6,7 @@ English · [한국어](README_KO.md)
 
 ![Web viewer: the way of the right hand to where it was dragged, before the arm goes](docs/images/openarm.png)
 
-*The web viewer of tests/openarm. The arms are in the physics of srf-simulator.*
+*The web viewer of examples/openarm. The arms are in the physics of srf-simulator.*
 
 ## What is inside
 
@@ -30,7 +30,7 @@ openarm_srf::OpenArmNode arms(app.context(), device);
 app.context().devices().start();
 ```
 
-An app with controllers: [srf-examples/tests/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/tests/openarm).
+An app with controllers: [srf-examples/examples/openarm](https://github.com/dooboostore-robotics/srf-examples/tree/main/examples/openarm).
 
 ## States
 
@@ -95,13 +95,13 @@ The arms in the viewers of [srf-viz](https://github.com/dooboostore-robotics/srf
 
 - `viz/core/` is what the three share: `ArmTeleop` (the commands to the arms), `ArmMover` (the rules of sliders, home pose and stop), `ArmsModel` (what is shown). Each open web page has its own `viz/web/arm_page` in the viewer and calls it every 0.1 s while it moves the arms. The page is `viz/web/front/` → `artifacts/viz/web/openarm_srf.js`.
 - The App of the viewer needs `executor_threads` > 0 and `ArmTeleop::remappings(arms)`.
-- A node of the app that moves the arms by itself is given as `also_stop`, so that **stop** switches it off too. tests/openarm does it with its phones.
+- A node of the app that moves the arms by itself is given as `also_stop`, so that **stop** switches it off too. examples/openarm does it with its phones.
 
 ## Not here yet
 
 - A run on real arms.
 - The meshes and the URDF of the OpenArm: they are read from [openarm_description](https://github.com/enactic/openarm_description).
 - Gravity compensation. The arms stand a few degrees under their target because of their weight.
-- Collision checks by itself. The app puts `ArmCheck::guard` in with `set_guard`, as tests/openarm does.
+- Collision checks by itself. The app puts `ArmCheck::guard` in with `set_guard`, as examples/openarm does.
 
 MIT License. OpenArm is by Enactic, Inc. This repository is not affiliated with them.

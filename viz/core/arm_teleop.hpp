@@ -68,7 +68,7 @@ class ArmTeleop {
   ArmStates states_;
   const ArmCheck* const check_;
   srf_engine::LifecycleServiceClient arms_torque_;
-  srf_engine::LifecycleServiceClient* also_stop_;  // 앱의 노드로 팔을 스스로 움직이는 것 (tests/openarm 의 폰). 멈추기는 그것도 끈다. 그 노드의 화면이 쓰는 것과 같은 하나라야 켜지는 중에 멈춰도 멈춘다. 없으면 nullptr
+  srf_engine::LifecycleServiceClient* also_stop_;  // 앱의 노드로 팔을 스스로 움직이는 것 (examples/openarm 의 폰). 멈추기는 그것도 끈다. 그 노드의 화면이 쓰는 것과 같은 하나라야 켜지는 중에 멈춰도 멈춘다. 없으면 nullptr
   std::mutex mutex_;                            // 아래 전부
   Clock::time_point alive_{};
   std::int64_t plans_ = 0;

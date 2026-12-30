@@ -3,7 +3,7 @@ import { ArmMover, type Moving } from './ArmMover.ts';
 import { ArmView, type ArmViewHost } from './ArmView.ts';
 import defineArms, { type Arms } from './Arms.ts';
 
-// For a tab of an app that moves the arms too (import … from 'openarm-srf'): tests/openarm
+// For a tab of an app that moves the arms too (import … from 'openarm-srf'): examples/openarm
 export { ArmWays, GHOST, NO_WAY } from './ArmWays.ts';
 export type { ArmMover } from './ArmMover.ts';
 /** that of the panel, null before it is there */

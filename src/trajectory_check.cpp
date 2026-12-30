@@ -43,7 +43,7 @@ std::string check_trajectory(const srf_engine::msgs::control::FollowJointTraject
   const auto& points = goal.trajectory.points;
   if (std::set<std::string>(names.begin(), names.end()) != std::set<std::string>(controlled.begin(), controlled.end()) || names.size() != controlled.size()) return text("the goal must name each of the %zu joints of this controller once", controlled.size());
   if (points.empty()) return "the trajectory has no points";
-  if (goal.trajectory.header.stamp != 0.0) return "header.stamp must be 0 (start now)";
+  if (!std::isfinite(goal.trajectory.header.stamp) || goal.trajectory.header.stamp < 0.0) return "header.stamp is not a time (0: start now)";
   if (!std::isfinite(goal.goal_time_tolerance)) return "goal_time_tolerance is not a number";
   for (const auto* tolerances : {&goal.path_tolerance, &goal.goal_tolerance}) {
     for (const auto& tolerance : *tolerances) {

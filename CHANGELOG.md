@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `check_trajectory` lets `header.stamp` through (it had to be 0): `srf_control::JointTrajectoryController` begins at that time. Needs the srf-control that reads it.
 - **Breaking**: `OpenArmNode` is a `srf_engine::LifecycleNode`, as a ROS 2 driver: `configure` reads the joints, `activate` gives the torque, `deactivate` takes it (the arms fall), `cleanup` closes the device. By default it goes to active by itself.
 - **Breaking**: `OpenArmBaseHardware` begins without torque. `activate()` gives it or says why not, `deactivate()` takes it, `is_active()`. Without `OpenArmNode` an app has to call `activate()`.
 - **Breaking**: `OpenArmNode` takes no `ControlManager`: it registers the arms with `context.devices()`. The library needs only srf-engine.

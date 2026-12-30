@@ -67,7 +67,9 @@ SRF_TEST(trajectory_check_refuses_broken_numbers) {
   CHECK(says(refused([](auto& g) { g.trajectory.points[1].positions.pop_back(); }), "1 positions"));
   CHECK(says(refused([](auto& g) { g.trajectory.points[1].velocities.pop_back(); }), "1 values"));
   CHECK(says(refused([](auto& g) { g.trajectory.points.clear(); }), "no points"));
-  CHECK(says(refused([](auto& g) { g.trajectory.header.stamp = 5.0; }), "stamp"));
+  CHECK(says(refused([&](auto& g) { g.trajectory.header.stamp = nan; }), "stamp"));
+  CHECK(says(refused([](auto& g) { g.trajectory.header.stamp = -1.0; }), "stamp"));
+  CHECK_EQ(std::string(), refused([](auto& g) { g.trajectory.header.stamp = 5.0; }));  // the controller waits until then
 }
 
 SRF_TEST(trajectory_check_refuses_beyond_the_limits) {

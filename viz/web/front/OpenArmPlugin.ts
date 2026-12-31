@@ -5,10 +5,10 @@ import defineArms, { type Arms } from './Arms.ts';
 import { ArmView, type ArmViewHost } from './ArmView.ts';
 
 export type OpenArmHost = {
-  onTopic(name: 'joint_states', callback: (message: SrfViz.Messages[7]) => void): () => void;
-  onTopic(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
+  subscribe(name: 'joint_states', callback: (message: SrfViz.Messages[7]) => void): () => void;
+  subscribe(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
   latest(name: 'robot_description'): { data: string } | undefined;
-  rpc(method: `openarm/${string}`, params: Record<string, unknown>, timeoutMs: number): Promise<Moving>;
+  callService(name: `openarm/${string}`, request: Record<string, unknown>, options: { timeoutMs: number }): Promise<Moving>;
 } & ArmViewHost;
 /** mover: that of the panel, for a tab of an app that shows the ways of the arms too (examples/openarm) */
 export interface OpenArmApi { mover: ArmMover }
@@ -23,12 +23,12 @@ export class OpenArmPlugin implements SrfViz.PluginDefinition {
   private timer = 0;
 
   constructor(host: OpenArmHost) {
-    const { window } = host, mover = new ArmMover(window, (what, params) => host.rpc(`openarm/${what}`, params, 2000));
+    const { window } = host, mover = new ArmMover(window, (what, params) => host.callService(`openarm/${what}`, params, { timeoutMs: 2000 }));
     const arms = window.document.createElement(defineArms(window)) as Arms;
     arms.mover = mover;
     mover.onTell = (text) => arms.tell(text);
     mover.onDriving = (on) => arms.drive(on);
-    host.onTopic('joint_states', (state) => arms.show(state, host.latest('robot_description')?.data ?? ''));
+    host.subscribe('joint_states', (state) => arms.show(state, host.latest('robot_description')?.data ?? ''));
     const status = new DeviceStatus(host, 'OpenArm', (said) => arms.status(said));  // diagnostics_name of the node openarm
     const draw = () => {
       if (!status.now) arms.status(null);

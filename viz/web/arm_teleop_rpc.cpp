@@ -11,14 +11,14 @@ using srf_engine::Json;
 
 void ArmTeleopRpc::add_to(srf_viz::web::WebRpc& rpc) {
   const auto answer = [this](auto act) {
-    return [this, act](const Json& params, const srf_viz::web::WebRpc::Notify&) {
+    return [this, act](const Json& params) {
       return turn(params, [&act, &params](ArmPage& page) { act(page, params); });
     };
   };
-  const auto add = [&rpc, &answer](const std::string& what, auto act) { rpc.add("openarm/" + what, answer(act)); };
+  const auto add = [&rpc, &answer](const std::string& what, auto act) { rpc.add_service("openarm/" + what, answer(act)); };
   add("tick", [](ArmPage&, const Json&) {});
   add("start", [](ArmPage& page, const Json&) { page.mover().start(); });
-  rpc.add_stop("openarm/stop", answer([](ArmPage& page, const Json&) { page.mover().halt(); }));
+  rpc.add_stop_service("openarm/stop", answer([](ArmPage& page, const Json&) { page.mover().halt(); }));
   add("home", [](ArmPage& page, const Json&) { page.mover().home(); });
   add("torque", [](ArmPage& page, const Json& params) {
     if (!params["on"].is_bool()) throw std::invalid_argument("on: true or false");
@@ -28,6 +28,7 @@ void ArmTeleopRpc::add_to(srf_viz::web::WebRpc& rpc) {
     if (!params["goals"].is_object()) return;
     for (const auto& [joint, to] : params["goals"].as_object()) if (to.is_number()) page.mover().slide(joint, to.as_double());  // null 은 0 으로 읽힌다
   });
+  // 계획과 실행이 액션이 아닌 까닭: 이 화면의 것이라 tick 이 끊기면 (화면이 사라지면) 팔이 멈춰야 하고, 진행과 끝은 tick 의 답에 실린다
   add("plan", [](ArmPage& page, const Json& params) { page.plan(params); });
   add("execute", [](ArmPage& page, const Json& params) { page.execute(params); });
 }

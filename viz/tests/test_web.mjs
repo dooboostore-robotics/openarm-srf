@@ -18,9 +18,9 @@ const PAGE = async () => {
   const host = {
     window, references, targetChanges: told(), reference: () => star, toast() {},
     router: { getSearchParams: () => new URLSearchParams(), replaceUpsertSearchParam() {} },
-    onTopic: (name, callback) => { (topics[name] ??= []).push(callback); }, latest: (name) => ({ robot_description: { data: urdf }, joint_states: state })[name],
+    subscribe: (name, callback) => { (topics[name] ??= []).push(callback); }, latest: (name) => ({ robot_description: { data: urdf }, joint_states: state })[name],
     urdfTransforms: () => new Map([['a', still], ['openarm_left_hand_tcp', still]]), urdfVisuals: () => [],
-    async rpc(method, params) {
+    async callService(method, params) {
       sent.push(method.slice(8) + ' ' + star);
       if (down) throw new Error('gone');
       if (method === 'openarm/start') driving = true;

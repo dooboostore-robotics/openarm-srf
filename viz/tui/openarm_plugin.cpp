@@ -13,8 +13,8 @@ void OpenArmTuiPlugin::install(srf_viz::tui::App& app) {
   if (!also_stop_.empty()) also_stop_client_ = std::make_unique<srf_engine::LifecycleServiceClient>(app.context(), also_stop_);
   model_ = std::make_unique<ArmsModel>(app.context(), arms_, check_, app.dispatcher(), also_stop_client_.get());
   status_ = std::make_unique<srf_viz::core::DeviceStatus>(app.store(), ArmsModel::kStatus);
-  auto& joints = app.store().topic<msgs::JointState>("joint_states");
-  auto& urdf = app.store().topic<msgs::String>("robot_description", srf_engine::QOS_LATCHED);
+  auto& joints = app.topics().subscribe<msgs::JointState>("joint_states");
+  auto& urdf = app.topics().subscribe<msgs::String>("robot_description", srf_engine::QOS_LATCHED);
   const auto read = [this, &app, &joints, &urdf] {
     model_->follow(app.robots().focus(), app.robots().target());
     model_->hear(joints.latest(), urdf.latest());

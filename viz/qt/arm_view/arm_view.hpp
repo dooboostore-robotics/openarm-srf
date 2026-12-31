@@ -39,6 +39,7 @@ class ArmView final : public QWidget {
 
   void let_go();
   void drop();
+  void give_up();
   void tell(const char* key);
   [[nodiscard]] std::optional<Drag> pick(QPointF at);
   void draw(QPainter& painter);

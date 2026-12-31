@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const viz = resolve(process.argv[2]), js = process.argv[3] ?? fileURLToPath(new URL('../../artifacts/viz/web/openarm_srf.js', import.meta.url));
-const { playPage } = await import(viz + '/tests/web/play_page.mjs');
+const { playPage } = await import(viz + '/tests/web/play_page.mjs'), { sleep } = await import(viz + '/tests/web/browser.mjs');
 
 // 브라우저 안에서 돈다. sent = 팔로 나간 것 [무엇, ★]
 const PAGE = async () => {
@@ -68,10 +68,37 @@ const PAGE = async () => {
     await step();
     got[name] = name.startsWith('every') ? [...new Set(sent)].sort() : sent.filter((one, i) => one !== sent[i - 1]);  // 몇 번인지는 시계가 정한다
   }
-  return { got, driving: api.mover.driving };
+  const end = { got, driving: api.mover.driving };
+  delete canvas.setPointerCapture;  // the real mouse comes next
+  globalThis.arms = { sent, handles, fresh: async () => { choose('A'); press('.halt'); await wait(250); await move(); sent.length = 0; } };
+  return end;
 };
 const page = await playPage({ '/openarm_srf.js': js });
 const { got, driving } = await page.evaluate('(' + PAGE + ')()');
+// the window is left while a handle is held with the mouse: nothing is planned, and the gripper does not go, when the hand opens
+const { evaluate, send } = page, mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+const leaving = {
+  nothing: () => {},
+  'another window': () => evaluate("window.dispatchEvent(new Event('blur')); 0"),
+  'another tab': async () => {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    await sleep(200);
+    return async () => { await send('Target.closeTarget', { targetId }); await send('Page.bringToFront'); };
+  },
+};
+for (const [what, leave] of Object.entries(leaving)) {
+  await evaluate('arms.fresh()');
+  const all = await evaluate('arms.handles()');
+  for (const [x, y] of all.filter((_, i) => i % Math.ceil(all.length / 24) === 0)) {
+    await mouse('mousePressed', x, y);
+    for (const by of [4, 0]) await mouse('mouseMoved', x + by, y);  // back to where it was: this arm of one joint gets nowhere else
+    const back = await leave();
+    await mouse('mouseReleased', x, y);
+    if (typeof back === 'function') await back();
+  }
+  await sleep(300);
+  assert.deepEqual((await evaluate('[...new Set(arms.sent)]')).filter((one) => /plan|slide/.test(one)).sort(), what === 'nothing' ? ['plan A', 'slide A'] : [], what);
+}
 await page.close();
 assert.deepEqual(got, {
   'every handle, let go': ['plan A', 'slide A', 'start A', 'tick A'],

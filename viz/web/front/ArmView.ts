@@ -55,7 +55,10 @@ export class ArmView {
   }
 
   private listen() {
-    const { scene } = this, { canvas } = scene;
+    const { scene } = this, { canvas } = scene, { window } = this.host, { document } = window;
+    // no pointercancel comes when the window is left: the hand opens later, and nothing is to go out then
+    window.addEventListener('blur', () => this.giveUp());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.giveUp(); });
     canvas.addEventListener('pointerdown', (event) => {
       if (this.drag) return;
       const [x, y] = scene.inside(event), hit = event.button === 0 ? this.pick(x, y, event.pointerType === 'touch') : null;

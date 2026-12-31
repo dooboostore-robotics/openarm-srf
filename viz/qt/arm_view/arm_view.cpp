@@ -99,10 +99,7 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
     return true;
   }
   if (event->type() == QEvent::MouseMove) {
-    if (drag_ && !(mouse->buttons() & Qt::LeftButton)) {  // 다른 창이 놓은 것을 가져갔다: 아무것도 보내지 않는다
-      let_go();
-      drag_.reset();
-    }
+    if (drag_ && !(mouse->buttons() & Qt::LeftButton)) give_up();  // 다른 창이 놓은 것을 가져갔다
     if (!drag_) {
       if (mouse->buttons() == Qt::NoButton) {
         over_ = pick(mouse->position());
@@ -118,11 +115,16 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
     drop();
     return true;
   }
-  if (event->type() == QEvent::Hide && drag_) {  // 끌다가 다른 탭으로 갔다
-    let_go();
-    drag_.reset();
-  }
+  if (event->type() == QEvent::Hide || event->type() == QEvent::FocusOut) give_up();  // 끌다가 다른 탭이나 다른 창으로 갔다
   return false;
+}
+
+// 잡고 있던 것을 놓는다. 아무것도 보내지 않는다: 손을 떼는 것은 나중이다
+void ArmView::give_up() {
+  if (!drag_) return;
+  const auto held = *std::exchange(drag_, std::nullopt);
+  if (held.part.kind == srf_viz::qt::TipHandle::Kind::Finger) held.arm->drop_fingers();  // 팔의 계획은 남는다
+  else let_go();
 }
 
 void ArmView::drop() {

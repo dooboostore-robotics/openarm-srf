@@ -1,23 +1,16 @@
 // 웹 OpenArm 칸과 탭 (artifacts/viz/web/openarm_srf.js) 을 진짜 Chrome 에서, host 만 흉내 내어: 멈춘 뒤 · 다른 App 을 고른 뒤 · 탭을 떠난 뒤에 팔로 나가는 것.
 //   node test_web.mjs <srf-viz 폴더> [openarm_srf.js]
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const viz = resolve(process.argv[2]), js = process.argv[3] ?? fileURLToPath(new URL('../../artifacts/viz/web/openarm_srf.js', import.meta.url));
-const { hasChrome, open } = await import(viz + '/tests/web/browser.mjs');
-if (!hasChrome()) { console.log('no Chrome: skipped'); process.exit(0); }
+const { playPage } = await import(viz + '/tests/web/play_page.mjs');
 
 // 브라우저 안에서 돈다. sent = 팔로 나간 것 [무엇, ★]
 const PAGE = async () => {
-  const sent = [], topics = {}, body = document.createElement('div'), app = document.createElement('div'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const words = (what) => (typeof what === 'function' ? what(words) : String(what));  // 글 파일이 없는 쪽: 글 대신 키가 보인다
-  app.id = 'app';
-  app.simpleApplication = { sim: () => ({ t: words, tr: words, say: (node, text, shown = 'textContent') => { node[shown] = words(text); return node; } }) };
-  document.body.append(body, app);
-  const told = () => { const all = new Set(); return { subscribe: (one) => { all.add(one); return { unsubscribe: () => all.delete(one) }; }, next: (value) => { for (const one of all) one(value); } }; };
+  const sent = [], topics = {}, body = document.createElement('div');
+  document.body.append(body);
   const references = told(), urdf = '<robot><joint name="openarm_left_joint1" type="revolute"><child link="a"/><limit lower="-1" upper="1" effort="5"/></joint><joint name="tip" type="fixed"><child link="openarm_left_hand_tcp"/></joint><joint name="openarm_left_finger_joint1" type="prismatic"><child link="f"/><limit lower="0" upper="0.04" effort="5"/></joint></robot>';
   const state = { names: ['openarm_left_joint1', 'openarm_left_finger_joint1'], positions: [0, 0.02], efforts: [0, 0] }, still = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0.4], [0, 0, 0, 1]];
   body.style.cssText = 'width: 600px; height: 400px';
@@ -77,17 +70,9 @@ const PAGE = async () => {
   }
   return { got, driving: api.mover.driving };
 };
-const files = { '/t.html': '<!doctype html><body>', '/openarm_srf.js': js };
-const server = createServer(async (request, response) => {
-  const path = request.url.split('?')[0], html = path.endsWith('.html');
-  const text = html ? files[path] : await readFile(files[path] ?? viz + '/artifacts/web' + path).catch(() => null);
-  response.writeHead(text === null ? 404 : 200, { 'content-type': html ? 'text/html' : 'text/javascript' }).end(text);
-}).listen(0, '127.0.0.1');
-await new Promise((ok) => server.once('listening', ok));
-const page = await open('http://127.0.0.1:' + server.address().port + '/t.html');
+const page = await playPage({ '/openarm_srf.js': js });
 const { got, driving } = await page.evaluate('(' + PAGE + ')()');
 await page.close();
-server.close();
 assert.deepEqual(got, {
   'every handle, let go': ['plan A', 'slide A', 'start A', 'tick A'],
   'every handle, let go after the tab was left': ['start A', 'tick A'],
@@ -102,6 +87,5 @@ assert.deepEqual(got, {
   'the panel is taken off the page': ['start A', 'tick A', 'stop A'],
 });
 assert.equal(driving, false);
-assert.deepEqual(page.troubles.filter((one) => !one.includes('favicon')), []);
+assert.deepEqual(page.troubles, []);
 console.log('ok');
-process.exit(0);

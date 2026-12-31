@@ -17,7 +17,6 @@ if(TARGET srf_viz::qt AND TARGET openarm_srf_viz_core AND NOT TARGET openarm_srf
     qt/arm_view/arm_view.cpp qt/arm_view/arm_scene.cpp qt/arm_view/arm_handle.cpp qt/arm_view/arm_ways.cpp qt/arm_view/plan_bar.cpp qt/arm_view/plan_player.cpp)
   add_library(openarm_srf::viz_qt ALIAS openarm_srf_viz_qt)
   target_link_libraries(openarm_srf_viz_qt PUBLIC openarm_srf::viz_core srf_viz::qt)
-  target_compile_definitions(openarm_srf_viz_qt PUBLIC QT_NO_EMIT)  # Signal::emit (srf_viz/core/signal.hpp)
   target_compile_options(openarm_srf_viz_qt PRIVATE -Wall -Wextra -Wpedantic)
   if(OPENARM_SRF_BUILD_TESTS)
     get_target_property(_openarm_srf_viz_dir srf_viz_core SOURCE_DIR)  # srf-viz 의 시험 틀 (tests/support)

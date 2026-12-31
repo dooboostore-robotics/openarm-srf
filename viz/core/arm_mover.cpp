@@ -150,7 +150,7 @@ void ArmMover::home() {
 void ArmMover::home_next(int homing) {
   if (poses_.empty()) {
     if (no_way_.empty()) return;
-    unreachable.emit(no_way_);
+    unreachable.fire(no_way_);
     return tell(refused(troubles_));
   }
   const auto goal = std::move(poses_.front());

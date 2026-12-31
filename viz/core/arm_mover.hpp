@@ -59,7 +59,7 @@ class ArmMover {
  private:
   template <class Work, class Done>
   void ask(srf_viz::core::Worker& lane, Work work, Done done);  // done(std::optional<답>, 오류): 화면 스레드에서
-  void tell(const std::string& text) { told.emit(text); }
+  void tell(const std::string& text) { told.fire(text); }
   void take(std::int64_t token);
   void start(std::function<void()> then);
   void halt(std::function<void()> then);

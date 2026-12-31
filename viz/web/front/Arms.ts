@@ -1,8 +1,8 @@
-// <openarm-arms>: both arms, joint by joint (Joint.ts), whether they still send, what is wrong, and the torque of all of them.
+// <openarm-srf-arms>: both arms, joint by joint (Joint.ts), whether they still send, what is wrong, and the torque of all of them.
 // With "Move the arms" on, a slider under each joint moves it (ArmMover.ts)
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody, onDisconnected } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { element, setLevel } from 'srf-viz/util';
+import { elementOf, setLevel } from 'srf-viz/util';
 import type { ArmMover } from './ArmMover.ts';
 import defineJoint, { type Joint } from './Joint.ts';
 import { limitsOf, type Limits } from './limits.ts';
@@ -14,16 +14,22 @@ export interface Arms extends HTMLElement {
   mover: ArmMover;
   /** joint_states as it came, and the URDF */
   show(state: { names: readonly string[]; positions: readonly number[]; efforts: readonly number[] }, urdf: string): void;
-  /** what the arms say of themselves on `diagnostics` */
-  status(status: SrfViz.Messages[10]['status'][number]): void;
+  /** what the arms say of themselves on `diagnostics`, null = nothing for a while */
+  status(status: SrfViz.Messages[10]['status'][number] | null): void;
   clear(): void;
+  /** what went wrong with moving, '' = nothing any more */
+  tell(text: SrfViz.Said): void;
+  /** this page moves the arms, or not any more */
+  drive(on: boolean): void;
+  /** again and again while the panel is shown */
+  draw(): void;
 }
 
 const SILENT_MS = 1000;  // without joint_states for so long the arms are away
-const DRAW_MS = 100, STATUS_MS = 3500, CONFIRM_MS = 3000;
+const CONFIRM_MS = 3000;
 
 export default (w: Window) => {
-  const tagName = 'openarm-arms';
+  const tagName = 'openarm-srf-arms';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -34,28 +40,28 @@ export default (w: Window) => {
     private positions: readonly number[] = [];
     private efforts: readonly number[] = [];
     private said = new Map<string, string>();  // the values of the last status
-    private saidAt = -Infinity;
     private sure = 0;  // until then the next press of the torque switch lets the arms go
     private urdf = '';
     private at = 0;  // when the last joint_states came, 0 = never
-    private timer = 0;
+    private trouble: { text: string; level: string } | null = null;
+    private note: SrfViz.Said = '';
     mover!: ArmMover;
 
     @onConnectedBody
     render() {
       return `
         <style>
-          openarm-arms { display: block; }
-          openarm-arms h4 { margin: 12px 0 4px; }
-          openarm-arms .btn-row + .btn-row { margin-top: 6px; }
-          openarm-arms .all[aria-checked=true] { background: #1f6f4a; border-color: #54d18c; }
-          openarm-arms .all.sure { background: #7a4a12; border-color: #ffb36b; }
-          openarm-arms .trouble { overflow-wrap: anywhere; }
-          openarm-arms .trouble:empty { display: none; }
-          openarm-arms.driving .move { background: #1f6f4a; border-color: #54d18c; }
-          openarm-arms .note:empty { display: none; }
-          openarm-arms .note { color: #ff6b6b; margin: 6px 0; overflow-wrap: anywhere; }
-          openarm-arms .old { opacity: .45; }
+          openarm-srf-arms { display: block; }
+          openarm-srf-arms h4 { margin: 12px 0 4px; }
+          openarm-srf-arms .btn-row + .btn-row { margin-top: 6px; }
+          openarm-srf-arms .all[aria-checked=true] { background: #1f6f4a; border-color: #54d18c; }
+          openarm-srf-arms .all.sure { background: #7a4a12; border-color: #ffb36b; }
+          openarm-srf-arms .trouble { overflow-wrap: anywhere; }
+          openarm-srf-arms .trouble:empty { display: none; }
+          openarm-srf-arms.driving .move { background: #1f6f4a; border-color: #54d18c; }
+          openarm-srf-arms .note:empty { display: none; }
+          openarm-srf-arms .note { color: #ff6b6b; margin: 6px 0; overflow-wrap: anywhere; }
+          openarm-srf-arms .old { opacity: .45; }
         </style>
         <div class="state"></div>
         <div class="trouble" role="status"></div>
@@ -73,19 +79,15 @@ export default (w: Window) => {
     }
 
     @onConnectedAfter
-    start() {
-      this.timer = w.setInterval(() => this.draw(), DRAW_MS);
-      this.mover.onTell = (text) => say(this.querySelector<HTMLElement>('.note')!, text);
-      this.mover.onDriving = (on) => {
-        this.classList.toggle('driving', on);
-        this.querySelector('.move')!.setAttribute('aria-pressed', String(on));
-      };
+    fill() {
+      this.drive(this.mover.driving);
+      this.tell(this.note);
+      if (this.trouble) this.drawTrouble();
       this.draw();
     }
 
     @onDisconnected
     stop() {
-      w.clearInterval(this.timer);
       if (this.mover.driving) void this.mover.halt();
     }
 
@@ -122,25 +124,38 @@ export default (w: Window) => {
       [this.names, this.positions, this.efforts, this.urdf, this.at] = [names, positions, efforts, urdf, Date.now()];
     }
 
-    status({ level, message, values }: Parameters<Arms['status']>[0]) {
-      this.said = new Map(values.map(({ key, value }) => [key, value]));
-      this.saidAt = performance.now();
-      setLevel(this.querySelector<HTMLElement>('.trouble')!, level ? message : '', level > 1 ? 'bad' : 'warn');
+    status(status: Parameters<Arms['status']>[0]) {
+      this.said = new Map(status?.values.map(({ key, value }) => [key, value]));
+      this.trouble = status && { text: status.level ? status.message : '', level: status.level > 1 ? 'bad' : 'warn' };
+      this.drawTrouble();
+    }
+
+    private drawTrouble() {
+      const box = this.querySelector<HTMLElement>('.trouble');  // not there before the panel was shown
+      if (!box) return;
+      if (this.trouble) setLevel(box, this.trouble.text, this.trouble.level);
+      else box.textContent = '';
+    }
+
+    tell(text: SrfViz.Said) {
+      this.note = text;
+      const box = this.querySelector<HTMLElement>('.note');
+      if (box) say(box, text);
+    }
+
+    drive(on: boolean) {
+      this.classList.toggle('driving', on);
+      this.querySelector('.move')?.setAttribute('aria-pressed', String(on));
     }
 
     clear() {
       this.mover.clear();
       [this.names, this.positions, this.efforts, this.urdf, this.at] = [[], [], [], '', 0];
-      this.forget();
+      this.status(null);
     }
 
-    private forget() {
-      this.said.clear();
-      this.querySelector('.trouble')!.textContent = '';
-    }
-
-    private draw() {
-      if (this.said.size && performance.now() - this.saidAt > STATUS_MS) this.forget();
+    draw() {
+      if (!this.firstElementChild) return;  // the body comes a moment after the element
       const state = this.querySelector<HTMLElement>('.state')!, arms = this.querySelector<HTMLElement>('.arms')!;
       const silent = Date.now() - this.at, old = silent > SILENT_MS;
       say(state, !this.at ? t('openarm-srf.arms.waiting') : old ? t('openarm-srf.arms.silent', Math.floor(silent / 1000)) : t('openarm-srf.arms.connected'));
@@ -161,7 +176,7 @@ export default (w: Window) => {
     }
 
     private make(arms: HTMLElement) {
-      const joints = limitsOf(this.urdf), sides = new Map<string, HTMLElement>();
+      const element = elementOf(w.document), joints = limitsOf(this.urdf), sides = new Map<string, HTMLElement>();
       this.rows = [];
       arms.replaceChildren();
       const sorted = this.names.map((name, index) => ({ name, index, limits: joints.get(name) }))

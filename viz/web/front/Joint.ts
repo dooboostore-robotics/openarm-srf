@@ -1,4 +1,4 @@
-// <openarm-joint>: one joint. Its angle, its load, what is wrong with it, and its torque; while this page moves the arms also a slider and a box for the angle
+// <openarm-srf-joint>: one joint. Its angle, its load, what is wrong with it, and its torque; while this page moves the arms also a slider and a box for the angle
 import { elementDefine, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
@@ -22,7 +22,7 @@ export interface Joint extends HTMLElement {
 const DEGREES = 180 / Math.PI, CONFIRM_MS = 3000;
 
 export default (w: Window) => {
-  const tagName = 'openarm-joint';
+  const tagName = 'openarm-srf-joint';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -44,19 +44,19 @@ export default (w: Window) => {
       const range = limits ? `min="${limits.lower}" max="${limits.upper}"` : '', step = limits?.linear ? 0.0005 : 0.005;
       return `
         <style>
-          openarm-joint { display: grid; grid-template-columns: 4em 1fr auto auto; gap: 1px 8px; align-items: center; padding: 4px 0; }
-          openarm-joint :is(.load, .angle) { text-align: right; font-variant-numeric: tabular-nums; }
-          openarm-joint .load { color: #8fa3bd; }
-          openarm-joint .angle { min-width: 4.4em; }
-          openarm-joint label { display: flex; align-items: center; gap: 2px; }
-          openarm-joint input[type=number] { width: 4.6em; padding: 1px 3px; text-align: right; font-variant-numeric: tabular-nums; }
-          openarm-joint :is(meter, input[type=range]) { grid-column: 1 / -1; width: 100%; margin: 0; }
-          openarm-joint .torque { padding: 0 7px; font-size: 11px; min-width: 3.4em; }
-          openarm-joint .torque[aria-checked=true] { background: #1f6f4a; border-color: #54d18c; }
-          openarm-joint .torque.sure { background: #7a4a12; border-color: #ffb36b; }
-          openarm-joint .error { grid-column: 1 / -1; color: #ff6b6b; overflow-wrap: anywhere; }
-          openarm-joint .error:empty { display: none; }
-          openarm-arms.driving openarm-joint :is(meter, .angle), openarm-arms:not(.driving) openarm-joint :is(input, label) { display: none; }
+          openarm-srf-joint { display: grid; grid-template-columns: 4em 1fr auto auto; gap: 1px 8px; align-items: center; padding: 4px 0; }
+          openarm-srf-joint :is(.load, .angle) { text-align: right; font-variant-numeric: tabular-nums; }
+          openarm-srf-joint .load { color: #8fa3bd; }
+          openarm-srf-joint .angle { min-width: 4.4em; }
+          openarm-srf-joint label { display: flex; align-items: center; gap: 2px; }
+          openarm-srf-joint input[type=number] { width: 4.6em; padding: 1px 3px; text-align: right; font-variant-numeric: tabular-nums; }
+          openarm-srf-joint :is(meter, input[type=range]) { grid-column: 1 / -1; width: 100%; margin: 0; }
+          openarm-srf-joint .torque { padding: 0 7px; font-size: 11px; min-width: 3.4em; }
+          openarm-srf-joint .torque[aria-checked=true] { background: #1f6f4a; border-color: #54d18c; }
+          openarm-srf-joint .torque.sure { background: #7a4a12; border-color: #ffb36b; }
+          openarm-srf-joint .error { grid-column: 1 / -1; color: #ff6b6b; overflow-wrap: anywhere; }
+          openarm-srf-joint .error:empty { display: none; }
+          openarm-srf-arms.driving openarm-srf-joint :is(meter, .angle), openarm-srf-arms:not(.driving) openarm-srf-joint :is(input, label) { display: none; }
         </style>
         <span title="${this.joint}">${this.label}</span>
         <span class="load" title="${limits?.effort ? `≤ ${limits.effort} ${limits.linear ? 'N' : 'N·m'}` : ''}"></span>

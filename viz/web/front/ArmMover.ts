@@ -44,7 +44,8 @@ export class ArmMover {
   private halted = 0;  // what was sent up to here does not know yet that the arms were stopped
   private readonly page = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-  constructor(private ask: Ask) { setInterval(() => this.tick(), TICK_MS); }
+  /** ticks also while no tab of the arms is shown: without ticks the arms stop */
+  constructor(window: Window, private ask: Ask) { window.setInterval(() => this.tick(), TICK_MS); }
 
   start() { return this.call('start'); }
 

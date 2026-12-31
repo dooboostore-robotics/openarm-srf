@@ -1,4 +1,4 @@
-// <openarm-plan>: the bar under the OpenArm tab. What was planned, a slider through its time, and the button that sends the arm there
+// <openarm-srf-plan>: the bar under the OpenArm tab. What was planned, a slider through its time, and the button that sends the arm there
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { select } from 'srf-viz/util';
@@ -21,7 +21,7 @@ export interface PlanBar extends HTMLElement {
 }
 
 export default (w: Window) => {
-  const tagName = 'openarm-plan';
+  const tagName = 'openarm-srf-plan';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -38,17 +38,17 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          openarm-plan { position: absolute; left: 12px; right: 12px; bottom: 34px; padding: 10px 12px; background: #0f1722f2; border: 1px solid #2b3a50; border-radius: 8px; }
-          openarm-plan:not([data-phase]) { display: none; }
-          openarm-plan > div { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
-          openarm-plan > div + div { margin-top: 8px; }
-          openarm-plan .text { flex: 1; min-width: 9em; color: #54d18c; overflow-wrap: anywhere; }
-          openarm-plan[data-phase=failed] .text { color: #ff6b6b; }
-          openarm-plan label { display: flex; gap: 6px; align-items: center; }
-          openarm-plan .time { font-variant-numeric: tabular-nums; }
-          openarm-plan input { flex: 1; min-width: 8em; margin: 0; }
-          openarm-plan .execute { background: #1f6f4a; border-color: #54d18c; font-weight: 600; }
-          openarm-plan:not([data-phase=ready]) :is(.play, .execute), openarm-plan:is([data-phase=planning], [data-phase=failed]) :is(input, .time), openarm-plan[data-phase=going] label { display: none; }
+          openarm-srf-plan { position: absolute; left: 12px; right: 12px; bottom: 34px; padding: 10px 12px; background: #0f1722f2; border: 1px solid #2b3a50; border-radius: 8px; }
+          openarm-srf-plan:not([data-phase]) { display: none; }
+          openarm-srf-plan > div { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+          openarm-srf-plan > div + div { margin-top: 8px; }
+          openarm-srf-plan .text { flex: 1; min-width: 9em; color: #54d18c; overflow-wrap: anywhere; }
+          openarm-srf-plan[data-phase=failed] .text { color: #ff6b6b; }
+          openarm-srf-plan label { display: flex; gap: 6px; align-items: center; }
+          openarm-srf-plan .time { font-variant-numeric: tabular-nums; }
+          openarm-srf-plan input { flex: 1; min-width: 8em; margin: 0; }
+          openarm-srf-plan .execute { background: #1f6f4a; border-color: #54d18c; font-weight: 600; }
+          openarm-srf-plan:not([data-phase=ready]) :is(.play, .execute), openarm-srf-plan:is([data-phase=planning], [data-phase=failed]) :is(input, .time), openarm-srf-plan[data-phase=going] label { display: none; }
         </style>
         <div>
           <b class="side"></b><span class="text" role="status"></span>

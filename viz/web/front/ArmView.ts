@@ -5,6 +5,7 @@ import type { Part } from 'srf-viz/tip_handle';
 import { ArmHandle, type HandleHost } from './ArmHandle.ts';
 import type { ArmMover } from './ArmMover.ts';
 import { ArmWays, GHOST, NO_WAY } from './ArmWays.ts';
+import defineArmScreen, { type ArmScreen } from './ArmScreen.ts';
 import definePlanBar, { type PlanBar } from './PlanBar.ts';
 import { PlanPlayer } from './PlanPlayer.ts';
 
@@ -12,6 +13,7 @@ export type ArmViewHost = { latest(name: 'robot_description'): { data: string } 
 interface Hit { arm: ArmHandle; part: Part }
 
 export class ArmView {
+  readonly main: SrfViz.PluginMain;
   private scene = new Scene3d({ yaw: 1.15, pitch: 1.1, distance: 1.2, tx: 0.1, ty: 0, tz: 0.42 });  // from the front, a little above
   private ways: ArmWays;
   private player: PlanPlayer;
@@ -20,15 +22,23 @@ export class ArmView {
   private note = { text: '', until: 0 };
   private drag: { pointer: number; hit: Hit | null; pan: boolean; x: number; y: number } | null = null;
   private over: Hit | null = null;
+  private frame = 0;
 
   constructor(private host: ArmViewHost, private mover: ArmMover) {
-    const bar = document.createElement(definePlanBar(window)) as PlanBar;
+    const { window } = host, { document } = window, bar = document.createElement(definePlanBar(window)) as PlanBar;
     this.ways = new ArmWays(this.scene, host, mover);
     this.player = new PlanPlayer(host, mover, bar, () => this.letGo());
-    host.addView({ id: 'openarm', title: 'OpenArm' }).panel.append(this.scene.canvas, bar);
     this.listen();
-    requestAnimationFrame(() => this.draw());
-    window.addEventListener('app-reference', () => { this.letGo(); this.drag = null; });
+    host.references.subscribe(() => { this.letGo(); this.drag = null; });
+    this.main = {
+      title: 'OpenArm',
+      factory: Object.assign(document.createElement(defineArmScreen(window)) as ArmScreen, { parts: [this.scene.canvas, bar] }),
+      connected: () => this.nextFrame(),
+      disconnected: () => {
+        window.cancelAnimationFrame(this.frame);
+        this.giveUp();  // what is held must not go out when the hand opens on another tab
+      },
+    };
   }
 
   private letGo() {
@@ -78,11 +88,16 @@ export class ArmView {
     });
     canvas.addEventListener('pointercancel', (event) => {
       if (this.drag?.pointer !== event.pointerId) return;
-      const { hit } = this.drag;
-      if (hit?.part.kind === 'finger') hit.arm.dropFingers();  // the plan of the arm stays
-      else if (hit) this.letGo();
-      this.drag = null;
+      this.giveUp();
     });
+  }
+
+  /** what is held is let go, and nothing is sent */
+  private giveUp() {
+    const hit = this.drag?.hit;
+    if (hit?.part.kind === 'finger') hit.arm.dropFingers();  // the plan of the arm stays
+    else if (hit) this.letGo();
+    this.drag = null;
   }
 
   private drop(arm: ArmHandle) {
@@ -94,8 +109,10 @@ export class ArmView {
 
   private tell(text: string) { this.note = { text, until: performance.now() + 4000 }; }
 
+  private nextFrame() { this.frame = this.host.window.requestAnimationFrame(() => this.draw()); }
+
   private draw() {
-    requestAnimationFrame(() => this.draw());
+    this.nextFrame();
     const { host, scene, player } = this, { context, canvas } = scene;
     player.step(performance.now());
     if (!scene.begin()) return;

@@ -28,6 +28,11 @@ if(TARGET srf_viz::web AND TARGET openarm_srf_viz_core AND NOT TARGET openarm_sr
   target_compile_definitions(openarm_srf_viz_web PRIVATE OPENARM_SRF_VIZ_WEB_WWW="${CMAKE_CURRENT_SOURCE_DIR}/../artifacts/viz/web")
   target_compile_options(openarm_srf_viz_web PRIVATE -Wall -Wextra -Wpedantic)
   srf_viz_web_library(openarm_srf_viz_web)  # web/front/*.ts → ../artifacts/viz/web/openarm_srf.js
+  find_program(NODE_EXECUTABLE node)  # 멈춘 뒤에 팔로 나가지 않는지, 진짜 Chrome 으로 (없으면 그렇다고 하고 지나간다)
+  if(OPENARM_SRF_BUILD_TESTS AND NODE_EXECUTABLE)
+    get_target_property(_openarm_srf_viz_web_dir srf_viz_web_core SOURCE_DIR)
+    add_test(NAME openarm_srf_viz_web COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_web.mjs ${_openarm_srf_viz_web_dir})
+  endif()
 endif()
 
 if(TARGET srf_viz::features_tui AND TARGET openarm_srf_viz_core AND NOT TARGET openarm_srf_viz_tui)

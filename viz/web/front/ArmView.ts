@@ -59,8 +59,14 @@ export class ArmView {
     // no pointercancel comes when the window is left: the hand opens later, and nothing is to go out then
     window.addEventListener('blur', () => this.giveUp());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.giveUp(); });
+    window.addEventListener('keydown', (event) => {
+      if (!this.drag || event.key !== 'Escape') return;
+      event.stopPropagation();  // it is for the drag, not for a window or a menu of the page
+      this.giveUp();
+    }, { capture: true });
     canvas.addEventListener('pointerdown', (event) => {
-      if (this.drag) return;
+      if (this.drag && this.drag.pointer !== event.pointerId) return;  // a second finger
+      this.giveUp();  // the release of the one before never came: this one must not send it
       const [x, y] = scene.inside(event), hit = event.button === 0 ? this.pick(x, y, event.pointerType === 'touch') : null;
       if (hit && hit.part.kind !== 'finger') {  // a new pose: what was planned is over
         for (const arm of this.arms) if (arm !== hit.arm) arm.letGo();
@@ -71,6 +77,7 @@ export class ArmView {
       event.preventDefault();
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (this.drag?.pointer === event.pointerId && !event.buttons) this.giveUp();  // its release never came
       const [x, y] = scene.inside(event), { drag } = this;
       if (drag && drag.pointer !== event.pointerId) return;  // a second finger
       if (!drag) {

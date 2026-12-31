@@ -33,3 +33,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Web, Qt: a handle that is held while the window or the tab is left sends nothing when the hand opens: no way is planned, and the gripper does not go.
+- Web, Qt: a drag whose release never came is given up by the next press and sends nothing with its release. Esc during a drag ends the drag only (in Qt it closed the window).

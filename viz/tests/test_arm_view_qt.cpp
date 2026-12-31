@@ -1,7 +1,8 @@
-// OpenArm 탭 (offscreen): 끌다가 다른 창이나 다른 탭으로 가면, 나중에 손을 떼도 팔에 아무것도 가지 않는다
+// OpenArm 탭 (offscreen): 끌다가 다른 창이나 다른 탭으로 가거나 Esc 를 누르거나 놓는 것을 놓치면, 나중에 손을 떼도 팔에 아무것도 가지 않는다
 #include <QApplication>
 #include <QFocusEvent>
 #include <QHideEvent>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
 
@@ -73,6 +74,10 @@ struct Fixture {
     QMouseEvent event(type, at, scene->mapToGlobal(at), button, held, Qt::NoModifier);
     QApplication::sendEvent(scene, &event);
   }
+  void escape() {
+    QKeyEvent event(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(scene, &event);
+  }
   [[nodiscard]] bool planned() const { return mover.busy(); }
   // 이 화면은 팔을 안 움직이니 (켜지 않았다) 그리퍼를 시키면 그렇다고 적는다
   [[nodiscard]] bool gripped() const {
@@ -123,6 +128,31 @@ TEST(arm_view_sends_nothing_after_the_tab_was_left) {
   });
   CHECK(!f.planned());
   CHECK(!f.gripped());
+}
+
+TEST(arm_view_sends_nothing_when_the_release_was_lost_and_the_next_press_is_beside_the_arm) {
+  Fixture f;
+  const QPointF beside(1, 1);
+  f.drag_everything([&] {
+    f.mouse(QEvent::MouseButtonPress, beside, Qt::LeftButton, Qt::LeftButton);
+    f.mouse(QEvent::MouseButtonRelease, beside, Qt::LeftButton, Qt::NoButton);
+  });
+  CHECK(!f.planned());
+  CHECK(!f.gripped());
+}
+
+TEST(arm_view_escape_ends_the_drag_and_not_the_window) {
+  Fixture f;
+  bool open = true;
+  f.drag_everything([&] {
+    f.escape();
+    open = open && f.view.isVisible();
+  });
+  CHECK(open);
+  CHECK(!f.planned());
+  CHECK(!f.gripped());
+  f.escape();  // nothing is dragged
+  CHECK(!f.view.isVisible());
 }
 
 int main(int argc, char** argv) {

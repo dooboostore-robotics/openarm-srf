@@ -44,9 +44,15 @@ const PAGE = async () => {
   canvas.setPointerCapture = () => {};
   const handles = () => { const found = [], { left, top } = canvas.getBoundingClientRect(); for (let y = 0; y < 400; y += 5) for (let x = 0; x < 600; x += 5) { point('pointermove', [left + x, top + y], 0); if (canvas.style.cursor === 'grab') found.push([left + x, top + y]); } return found; };
   const hold = (at) => { point('pointerdown', at); point('pointermove', at); };
+  let escapes = 0;  // those that go on to the page: they would close what is open there
+  document.addEventListener('keydown', () => { escapes += 1; }, { capture: true });
+  const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), beside = () => { const { left, top } = canvas.getBoundingClientRect(); return [left + 1, top + 1]; };
   const steps = {
     'every handle, let go': async () => { await move(); for (const at of handles()) hold(at), point('pointerup', at); await wait(250); },
     'every handle, let go after the tab was left': async () => { await move(); for (const at of handles()) { hold(at); away(); back(); point('pointerup', at); } await wait(250); },
+    'every handle, let go after Esc': async () => { await move(); for (const at of handles()) hold(at), escape(), point('pointerup', at); await wait(250); },
+    'every handle, its release lost, then a press beside them': async () => { await move(); for (const at of handles()) hold(at), point('pointerdown', beside()), point('pointerup', beside()); await wait(250); },
+    'every handle, its release lost, then one of another place': async () => { await move(); for (const at of handles()) hold(at), point('pointermove', at, 0), point('pointerup', at); await wait(250); },
     'every handle, let go after another App': async () => { await move(); const all = handles(); for (const at of all) { hold(at); choose('B'); point('pointerup', at); } await wait(250); },
     'a slider when the arms are not moved from here': async () => { slide(); await wait(250); },
     'move, slide': async () => { await move(); slide(); await wait(250); },
@@ -68,13 +74,15 @@ const PAGE = async () => {
     await step();
     got[name] = name.startsWith('every') ? [...new Set(sent)].sort() : sent.filter((one, i) => one !== sent[i - 1]);  // 몇 번인지는 시계가 정한다
   }
-  const end = { got, driving: api.mover.driving };
+  const dragged = escapes;
+  escape();  // nothing is dragged
+  const end = { got, driving: api.mover.driving, escapes: [dragged, escapes] };
   delete canvas.setPointerCapture;  // the real mouse comes next
   globalThis.arms = { sent, handles, fresh: async () => { choose('A'); press('.halt'); await wait(250); await move(); sent.length = 0; } };
   return end;
 };
 const page = await playPage({ '/openarm_srf.js': js });
-const { got, driving } = await page.evaluate('(' + PAGE + ')()');
+const { got, driving, escapes } = await page.evaluate('(' + PAGE + ')()');
 // the window is left while a handle is held with the mouse: nothing is planned, and the gripper does not go, when the hand opens
 const { evaluate, send } = page, mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 const leaving = {
@@ -103,6 +111,9 @@ await page.close();
 assert.deepEqual(got, {
   'every handle, let go': ['plan A', 'slide A', 'start A', 'tick A'],
   'every handle, let go after the tab was left': ['start A', 'tick A'],
+  'every handle, let go after Esc': ['start A', 'tick A'],
+  'every handle, its release lost, then a press beside them': ['start A', 'tick A'],
+  'every handle, its release lost, then one of another place': ['start A', 'tick A'],
   'every handle, let go after another App': ['start A', 'stop B', 'tick A'],
   'a slider when the arms are not moved from here': [],
   'move, slide': ['start A', 'tick A', 'slide A', 'tick A'],
@@ -113,6 +124,7 @@ assert.deepEqual(got, {
   'no answer: no ticks, no slider': [],
   'the panel is taken off the page': ['start A', 'tick A', 'stop A'],
 });
+assert.deepEqual(escapes, [0, 1]);
 assert.equal(driving, false);
 assert.deepEqual(page.troubles, []);
 console.log('ok');

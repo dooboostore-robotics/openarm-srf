@@ -1,5 +1,6 @@
 #include "qt/arm_view/arm_view.hpp"
 
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QTimer>
@@ -88,7 +89,10 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
   if (watched != scene_) return QWidget::eventFilter(watched, event);
   const auto* mouse = static_cast<QMouseEvent*>(event);
   const bool press = event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick;
-  if (press && drag_) return true;  // 잡은 채 다른 단추
+  if (press && drag_) {
+    if (mouse->button() != Qt::LeftButton && mouse->buttons() & Qt::LeftButton) return true;  // 잡은 채 다른 단추
+    give_up();  // 놓는 것이 오지 않았다: 이번에 놓는 것이 옛 끌기를 보내면 안 된다
+  }
   if (press && mouse->button() == Qt::LeftButton) {
     drag_ = pick(mouse->position());
     if (!drag_) return false;
@@ -113,6 +117,10 @@ bool ArmView::eventFilter(QObject* watched, QEvent* event) {
   }
   if (event->type() == QEvent::MouseButtonRelease && drag_ && mouse->button() == Qt::LeftButton) {
     drop();
+    return true;
+  }
+  if (event->type() == QEvent::KeyPress && drag_ && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {  // 장면이 받으면 창을 닫는다
+    give_up();
     return true;
   }
   if (event->type() == QEvent::Hide || event->type() == QEvent::FocusOut) give_up();  // 끌다가 다른 탭이나 다른 창으로 갔다

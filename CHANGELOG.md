@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Web: `openarm/stop` does not wait for what the page sent before it, and what of that is not done yet is refused (needs the srf-viz with `add_stop`).
 - `viz/`: the screens of the arms for the web, Qt and terminal viewers (targets `openarm_srf::viz_web`, `viz_qt`, `viz_tui`), and `openarm_srf::arms`: `ArmsConfig`, `ArmCheck`, `ArmWalk`, `ArmGoals`. They were in srf-examples/tests/openarm.
 - `OpenArmBaseHardware`: both arms and grippers as one `srf_engine::hardware::Hardware` with the two E-STOP levels, limits from the URDF and a speed limit.
 - `OpenArmControl` and `OpenArmNode`: the arms in srf-control, with `diagnostics`.

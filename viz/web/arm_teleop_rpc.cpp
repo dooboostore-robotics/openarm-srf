@@ -10,14 +10,15 @@ namespace openarm_srf::viz {
 using srf_engine::Json;
 
 void ArmTeleopRpc::add_to(srf_viz::web::WebRpc& rpc) {
-  const auto add = [this, &rpc](const std::string& what, auto act) {
-    rpc.add("openarm/" + what, [this, act](const Json& params, const srf_viz::web::WebRpc::Notify&) {
+  const auto answer = [this](auto act) {
+    return [this, act](const Json& params, const srf_viz::web::WebRpc::Notify&) {
       return turn(params, [&act, &params](ArmPage& page) { act(page, params); });
-    });
+    };
   };
+  const auto add = [&rpc, &answer](const std::string& what, auto act) { rpc.add("openarm/" + what, answer(act)); };
   add("tick", [](ArmPage&, const Json&) {});
   add("start", [](ArmPage& page, const Json&) { page.mover().start(); });
-  add("stop", [](ArmPage& page, const Json&) { page.mover().halt(); });
+  rpc.add_stop("openarm/stop", answer([](ArmPage& page, const Json&) { page.mover().halt(); }));
   add("home", [](ArmPage& page, const Json&) { page.mover().home(); });
   add("torque", [](ArmPage& page, const Json& params) {
     if (!params["on"].is_bool()) throw std::invalid_argument("on: true or false");

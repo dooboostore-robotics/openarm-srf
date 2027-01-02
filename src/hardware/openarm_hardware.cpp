@@ -1,4 +1,4 @@
-#include "openarm_srf/openarm_hardware.hpp"
+#include "openarm_srf/hardware/openarm_hardware.hpp"
 
 #include <linux/can.h>
 #include <linux/can/error.h>

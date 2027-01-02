@@ -35,7 +35,7 @@ flowchart LR
 
 ## 궤적
 
-장치는 너무 빠른 관절을 관절마다 따로 늦춘다. 그러면 손이 계획한 길을 벗어난다. 그래서 `check_trajectory` 가 목표를 먼저 통째로 보고, 가면 안 될 때 까닭을 준다: 관절이 맞지 않는다, 숫자가 아닌 값이 있다, 한계를 벗어난다, `max_speed` 보다 빠르다, 0 초의 점이 팔이 있는 자리가 아니다, 마지막 점이 서 있지 않다. 장치가 부르지는 않는다: 앱이 자기 `srf_control::JointTrajectoryController` 의 `refusal()` 에서 부르고, `held()` 에서는 `OpenArmBaseHardware::held()` 를 준다: 팔이 제 무게로 처진 자리가 아니라 모터에 시킨 자리다. 충돌은 보지 않는다. 장치가 active 가 아니거나 E-STOP 이 걸려 있으면 그 제어기의 `stopped()` 가 까닭을 줘야 한다: 없으면 서 있는 팔의 goal 이 도착한 것으로 끝난다.
+장치는 너무 빠른 관절을 관절마다 따로 늦춘다. 그러면 손이 계획한 길을 벗어난다. 그래서 `check_trajectory` 가 목표를 먼저 통째로 보고, 가면 안 될 때 까닭을 준다: 관절이 맞지 않는다, 숫자가 아닌 값이 있다, 한계를 벗어난다, `max_speed` 보다 빠르다, 0 초의 점이 팔이 있는 자리가 아니다, 마지막 점이 서 있지 않다. 장치가 부르지는 않는다: 앱이 자기 `srf_control::JointTrajectoryControllerNode` 의 `refusal()` 에서 부르고, `held()` 에서는 `OpenArmBaseHardware::held()` 를 준다: 팔이 제 무게로 처진 자리가 아니라 모터에 시킨 자리다. 충돌은 보지 않는다. 장치가 active 가 아니거나 E-STOP 이 걸려 있으면 그 제어기의 `stopped()` 가 까닭을 줘야 한다: 없으면 서 있는 팔의 goal 이 도착한 것으로 끝난다.
 
 ## 진짜 팔
 

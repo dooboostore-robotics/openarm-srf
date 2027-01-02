@@ -1,4 +1,4 @@
-#include "openarm_srf/simulator/simulated_openarm_hardware.hpp"
+#include "openarm_srf/simulator/hardware/simulated_openarm_hardware.hpp"
 
 #include <algorithm>
 #include <limits>

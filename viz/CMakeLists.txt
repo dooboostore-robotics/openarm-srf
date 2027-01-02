@@ -4,6 +4,8 @@
 #
 # core/  — 화면 셋이 같이 쓰는 것 (openarm_srf::viz_core): 걸음 · 계획 · 멈추기 (ArmTeleop), 그것을 부르는 막대와 기본자세 (ArmMover), App 마다 관절 값 (ArmStates), 보여 줄 값 (ArmsModel: Qt · 터미널)
 # qt/    — Qt 칸과 탭 (openarm_srf::viz_qt)   web/ — 웹 (openarm_srf::viz_web)   tui/ — 터미널 (openarm_srf::viz_tui)
+add_compile_definitions(OPENARM_SRF_LANG="${CMAKE_CURRENT_SOURCE_DIR}/../configs/lang")  # the texts: a plugin gives this folder to host.add_lang
+
 if(TARGET srf_viz::core AND TARGET openarm_srf::arms AND NOT TARGET openarm_srf_viz_core)
   add_library(openarm_srf_viz_core STATIC core/arm_teleop.cpp core/arm_states.cpp core/planned_arm.cpp core/arm_mover.cpp core/arms_model.cpp core/joint_limits.cpp)
   add_library(openarm_srf::viz_core ALIAS openarm_srf_viz_core)
@@ -48,5 +50,3 @@ if(TARGET srf_viz::features_tui AND TARGET openarm_srf_viz_core AND NOT TARGET o
   target_link_libraries(openarm_srf_viz_tui PUBLIC openarm_srf::viz_core srf_viz::features_tui)
   target_compile_options(openarm_srf_viz_tui PRIVATE -Wall -Wextra -Wpedantic)
 endif()
-
-srf_engine_translations(openarm_srf_viz_core openarm_srf_viz_qt openarm_srf_viz_web openarm_srf_viz_tui)  # ../artifacts/lang

@@ -14,6 +14,7 @@
 namespace openarm_srf::viz {
 
 void OpenArmQtPlugin::initialize(srf_viz::qt::VizHost& host) {
+  host.add_lang(OPENARM_SRF_LANG);
   host_ = &host;
   auto* dock = new QDockWidget("OpenArm", &host.window());
   dock->setObjectName("openarmDock");

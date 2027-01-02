@@ -6,6 +6,7 @@ namespace openarm_srf::viz {
 
 void OpenArmWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(OPENARM_SRF_VIZ_WEB_WWW);
+  host.add_lang(OPENARM_SRF_LANG);
   rpc_.add_to(host.rpc());
 }
 

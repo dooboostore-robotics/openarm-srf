@@ -35,7 +35,7 @@ A joint "comes in" at `activate()`, when the connection is back, when it moved w
 
 ## A trajectory
 
-The device slows a joint that is too fast, each on its own, and then the hand leaves the planned way. So `check_trajectory` looks at the whole goal first and gives the reason when it must not go: a wrong set of joints, a value that is not a number, beyond the limits, faster than `max_speed`, a first point at 0 s that is not where the arm is, a last point that does not stand still. The device does not call it: the app calls it in `refusal()` of its `srf_control::JointTrajectoryController`, and gives `OpenArmBaseHardware::held()` in `held()`: what the motors are told, not where the weight pulled the arm. It does not look for collisions. `stopped()` of that controller should give the reason while the device is not active or its E-STOP is on: without it the goal of an arm that stands still ends as reached.
+The device slows a joint that is too fast, each on its own, and then the hand leaves the planned way. So `check_trajectory` looks at the whole goal first and gives the reason when it must not go: a wrong set of joints, a value that is not a number, beyond the limits, faster than `max_speed`, a first point at 0 s that is not where the arm is, a last point that does not stand still. The device does not call it: the app calls it in `refusal()` of its `srf_control::JointTrajectoryControllerNode`, and gives `OpenArmBaseHardware::held()` in `held()`: what the motors are told, not where the weight pulled the arm. It does not look for collisions. `stopped()` of that controller should give the reason while the device is not active or its E-STOP is on: without it the goal of an arm that stands still ends as reached.
 
 ## The real arms
 

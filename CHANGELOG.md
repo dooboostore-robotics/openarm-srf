@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking**: the headers are in the folders that all drivers have: `openarm_base_hardware.hpp`, `openarm_hardware.hpp` are in `openarm_srf/hardware/`, `openarm_control.hpp` is in `openarm_srf/devices/control/`. The stand-in of the simulator is in `openarm_srf/simulator/hardware/`. Classes are unchanged.
+- The texts of the viewer plugins are in `configs/lang/` (were in `artifacts/lang/`). A plugin gives the folder to the viewer (`add_lang` of srf-viz), so they are read at start and not built in.
 - Terminal: the tab subscribes through `TopicService` (needs the srf-viz with `core/services/`).
 - Web: the panel and the tab are classes, one a file, given as `export default` (`SrfViz.PluginDefinition` of srf-viz). The elements are `<openarm-srf-arms>`, `<openarm-srf-joint>` and `<openarm-srf-plan>` (were `<openarm-…>`). They look, move and stop as before, but a handle or a finger that is still held when the tab is left is let go and sends nothing.
 - **Breaking**: `mover` is not exported by `openarm_srf.js` any more: `host.plugin('openarm')?.api` is an `OpenArmApi`, `{ mover }`.

@@ -10,7 +10,7 @@
 
 #include "openarm_srf/arms/arm_walk.hpp"
 #include "openarm_srf/arms/arms_config.hpp"
-#include "openarm_srf/openarm_base_hardware.hpp"
+#include "openarm_srf/hardware/openarm_base_hardware.hpp"
 #include "srf_manipulation/self_collision.hpp"
 
 namespace openarm_srf {

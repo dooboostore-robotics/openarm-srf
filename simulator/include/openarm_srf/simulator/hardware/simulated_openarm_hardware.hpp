@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "openarm_srf/openarm_base_hardware.hpp"
+#include "openarm_srf/hardware/openarm_base_hardware.hpp"
 #include "srf_simulator/mounts/arm_mount.hpp"
 #include "srf_simulator/sim_plugin.hpp"
 

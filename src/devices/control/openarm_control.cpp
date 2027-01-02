@@ -1,4 +1,4 @@
-#include "openarm_srf/openarm_control.hpp"
+#include "openarm_srf/devices/control/openarm_control.hpp"
 
 #include <cmath>
 #include <limits>

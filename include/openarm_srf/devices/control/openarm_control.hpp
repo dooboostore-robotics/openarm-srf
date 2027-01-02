@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "openarm_srf/openarm_base_hardware.hpp"
+#include "openarm_srf/hardware/openarm_base_hardware.hpp"
 #include "srf_engine/device/control.hpp"
 
 namespace openarm_srf {

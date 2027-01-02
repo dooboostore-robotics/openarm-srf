@@ -10,7 +10,7 @@
 #include <map>
 #include <thread>
 
-#include "openarm_srf/openarm_hardware.hpp"
+#include "openarm_srf/hardware/openarm_hardware.hpp"
 #include "test_framework.hpp"
 
 namespace {

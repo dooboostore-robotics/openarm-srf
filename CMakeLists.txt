@@ -24,8 +24,8 @@ option(OPENARM_SRF_BUILD_TESTS "Build openarm_srf tests" ${PROJECT_IS_TOP_LEVEL}
 
 # The arms as a device (E-STOP, limits, speed), the ros2_control-style hardware interface and the node.
 add_library(openarm_srf STATIC
-  src/openarm_control.cpp
-  src/openarm_base_hardware.cpp
+  src/devices/control/openarm_control.cpp
+  src/hardware/openarm_base_hardware.cpp
   src/trajectory_check.cpp
   src/nodes/openarm_node.cpp)
 add_library(openarm_srf::openarm_srf ALIAS openarm_srf)
@@ -48,7 +48,7 @@ if(OPENARM_SRF_BUILD_HARDWARE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   FetchContent_Declare(openarm_can GIT_REPOSITORY https://github.com/enactic/openarm_can.git GIT_TAG bfd4e52194aefe38389fa6e670be3738136facb9 SOURCE_SUBDIR no_cmake)  # 1.4.1
   FetchContent_MakeAvailable(openarm_can)
   add_library(openarm_srf_hardware STATIC
-    src/openarm_hardware.cpp
+    src/hardware/openarm_hardware.cpp
     ${openarm_can_SOURCE_DIR}/src/openarm/damiao_motor/dm_motor.cpp
     ${openarm_can_SOURCE_DIR}/src/openarm/damiao_motor/dm_motor_control.cpp)
   add_library(openarm_srf::hardware ALIAS openarm_srf_hardware)

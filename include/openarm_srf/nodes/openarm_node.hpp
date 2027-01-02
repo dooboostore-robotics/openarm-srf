@@ -3,8 +3,8 @@
 #include <map>
 #include <string>
 
-#include "openarm_srf/openarm_control.hpp"
-#include "openarm_srf/openarm_base_hardware.hpp"
+#include "openarm_srf/devices/control/openarm_control.hpp"
+#include "openarm_srf/hardware/openarm_base_hardware.hpp"
 #include "srf_engine/lifecycle/lifecycle_node.hpp"
 
 namespace openarm_srf {

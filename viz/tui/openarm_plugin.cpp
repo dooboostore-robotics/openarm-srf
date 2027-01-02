@@ -10,6 +10,7 @@ namespace openarm_srf::viz {
 namespace msgs = srf_engine::msgs;
 
 void OpenArmTuiPlugin::install(srf_viz::tui::App& app) {
+  app.add_lang(OPENARM_SRF_LANG);
   if (!also_stop_.empty()) also_stop_client_ = std::make_unique<srf_engine::LifecycleServiceClient>(app.context(), also_stop_);
   model_ = std::make_unique<ArmsModel>(app.context(), arms_, check_, app.dispatcher(), also_stop_client_.get());
   status_ = std::make_unique<srf_viz::core::DeviceStatus>(app.store(), ArmsModel::kStatus);

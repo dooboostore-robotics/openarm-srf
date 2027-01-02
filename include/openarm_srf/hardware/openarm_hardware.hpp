@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#include "openarm_srf/openarm_base_hardware.hpp"
+#include "openarm_srf/hardware/openarm_base_hardware.hpp"
 
 namespace openarm_srf {
 
